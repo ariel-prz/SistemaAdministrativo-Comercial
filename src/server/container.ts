@@ -1,0 +1,42 @@
+/**
+ * Composición de la app (composition root). Aquí, y solo aquí, se crean los
+ * repositorios Drizzle y se inyectan en los servicios por constructor.
+ * Sin framework de DI: es un objeto que se construye una vez por proceso.
+ */
+import { db, type Db } from "@/db/client";
+import { PaymentSimulator } from "@/domain";
+import { createRepositories, DrizzleUnitOfWork } from "./repositories";
+import {
+  CatalogService,
+  DashboardService,
+  InventoryService,
+  InvoiceService,
+  SaleService,
+  SettingsService,
+} from "./services";
+
+export function buildContainer(database: Db) {
+  const repos = createRepositories(database);
+  const uow = new DrizzleUnitOfWork(database);
+  const payments = new PaymentSimulator();
+  const settings = new SettingsService(repos);
+  return {
+    repos,
+    payments,
+    settings,
+    catalog: new CatalogService(repos, uow),
+    inventory: new InventoryService(repos, uow),
+    sales: new SaleService(repos, uow, payments),
+    invoices: new InvoiceService(repos, uow, settings),
+    dashboard: new DashboardService(repos),
+  };
+}
+
+export type Container = ReturnType<typeof buildContainer>;
+
+let instance: Container | undefined;
+
+/** Contenedor de la app con la base configurada en TURSO_DATABASE_URL. */
+export function getContainer(): Container {
+  return (instance ??= buildContainer(db));
+}
