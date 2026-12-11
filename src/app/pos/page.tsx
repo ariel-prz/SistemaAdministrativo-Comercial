@@ -1,7 +1,7 @@
-import { Placeholder } from "@/components/panel/Placeholder";
+import { PosTerminal } from "./PosTerminal";
 
 export const metadata = { title: "Punto de venta" };
 
 export default function PosPage() {
-  return <Placeholder title="Punto de venta" />;
+  return <PosTerminal />;
 }
