@@ -1,0 +1,361 @@
+/**
+ * Esquema de La Rosinelda (Turso / SQLite).
+ *
+ * Reglas:
+ * - Todo importe es entero en centavos (sufijo _cents).
+ * - El IVA se guarda en puntos básicos (1500 = 15 %).
+ * - Las cantidades de insumo son enteras (g, ml o unidad).
+ * - Las fechas son timestamps en milisegundos UTC.
+ * - Productos e insumos se desactivan, nunca se borran.
+ */
+import { relations, sql } from "drizzle-orm";
+import {
+  check,
+  index,
+  integer,
+  primaryKey,
+  sqliteTable,
+  text,
+  uniqueIndex,
+} from "drizzle-orm/sqlite-core";
+
+export const ROLES = ["admin", "cajero"] as const;
+export const CATEGORY_KINDS = ["sabor", "cono", "copa", "topping", "bebida"] as const;
+export const SUPPLY_UNITS = ["g", "ml", "unidad"] as const;
+export const MOVEMENT_TYPES = ["ingreso", "venta", "anulacion", "ajuste"] as const;
+export const SALE_STATUSES = ["pagada", "anulada"] as const;
+export const PAYMENT_METHODS = ["efectivo", "tarjeta", "transferencia"] as const;
+export const PAYMENT_STATUSES = ["aprobado", "rechazado"] as const;
+
+export type Role = (typeof ROLES)[number];
+export type CategoryKind = (typeof CATEGORY_KINDS)[number];
+export type SupplyUnit = (typeof SUPPLY_UNITS)[number];
+export type MovementType = (typeof MOVEMENT_TYPES)[number];
+export type SaleStatus = (typeof SALE_STATUSES)[number];
+export type PaymentMethod = (typeof PAYMENT_METHODS)[number];
+export type PaymentStatus = (typeof PAYMENT_STATUSES)[number];
+
+const inList = (values: readonly string[]) =>
+  sql.raw(values.map((v) => `'${v}'`).join(", "));
+
+const createdAt = () =>
+  integer("created_at", { mode: "timestamp_ms" })
+    .notNull()
+    .$defaultFn(() => new Date());
+
+/** Configuración clave-valor: iva_bps, nombre, dirección, RUC. */
+export const settings = sqliteTable("settings", {
+  key: text("key").primaryKey(),
+  value: text("value").notNull(),
+});
+
+export const users = sqliteTable(
+  "users",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    name: text("name").notNull(),
+    email: text("email").notNull(),
+    passwordHash: text("password_hash").notNull(),
+    role: text("role", { enum: ROLES }).notNull(),
+    active: integer("active", { mode: "boolean" }).notNull().default(true),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    uniqueIndex("users_email_unique").on(t.email),
+    check("users_role_check", sql`${t.role} in (${inList(ROLES)})`),
+  ],
+);
+
+export const categories = sqliteTable(
+  "categories",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    name: text("name").notNull(),
+    kind: text("kind", { enum: CATEGORY_KINDS }).notNull(),
+    sort: integer("sort").notNull().default(0),
+  },
+  (t) => [
+    uniqueIndex("categories_name_unique").on(t.name),
+    check("categories_kind_check", sql`${t.kind} in (${inList(CATEGORY_KINDS)})`),
+  ],
+);
+
+export const products = sqliteTable(
+  "products",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    categoryId: integer("category_id")
+      .notNull()
+      .references(() => categories.id),
+    name: text("name").notNull(),
+    description: text("description").notNull().default(""),
+    /** Precio de venta CON IVA incluido. */
+    priceCents: integer("price_cents").notNull(),
+    imageUrl: text("image_url"),
+    /** Color HEX de la capa en "Arma tu helado" (ej. #8E2A5B para mora). */
+    layerColor: text("layer_color"),
+    active: integer("active", { mode: "boolean" }).notNull().default(true),
+    featured: integer("featured", { mode: "boolean" }).notNull().default(false),
+    updatedAt: integer("updated_at", { mode: "timestamp_ms" })
+      .notNull()
+      .$defaultFn(() => new Date())
+      .$onUpdateFn(() => new Date()),
+  },
+  (t) => [
+    index("products_category_idx").on(t.categoryId),
+    check("products_price_check", sql`${t.priceCents} >= 0`),
+  ],
+);
+
+export const supplies = sqliteTable(
+  "supplies",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    name: text("name").notNull(),
+    unit: text("unit", { enum: SUPPLY_UNITS }).notNull(),
+    stockQty: integer("stock_qty").notNull().default(0),
+    minQty: integer("min_qty").notNull().default(0),
+    active: integer("active", { mode: "boolean" }).notNull().default(true),
+  },
+  (t) => [
+    uniqueIndex("supplies_name_unique").on(t.name),
+    check("supplies_unit_check", sql`${t.unit} in (${inList(SUPPLY_UNITS)})`),
+    // Red de seguridad: el stock nunca queda negativo aunque falle la validación previa.
+    check("supplies_stock_check", sql`${t.stockQty} >= 0`),
+    check("supplies_min_check", sql`${t.minQty} >= 0`),
+  ],
+);
+
+/** Cuánto insumo consume UNA unidad del producto. */
+export const recipes = sqliteTable(
+  "recipes",
+  {
+    productId: integer("product_id")
+      .notNull()
+      .references(() => products.id),
+    supplyId: integer("supply_id")
+      .notNull()
+      .references(() => supplies.id),
+    qty: integer("qty").notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.productId, t.supplyId] }),
+    check("recipes_qty_check", sql`${t.qty} > 0`),
+  ],
+);
+
+export const customers = sqliteTable(
+  "customers",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    /** Cédula o RUC. "9999999999" = Consumidor final. */
+    idNumber: text("id_number").notNull(),
+    name: text("name").notNull(),
+    email: text("email"),
+    createdAt: createdAt(),
+  },
+  (t) => [uniqueIndex("customers_id_number_unique").on(t.idNumber)],
+);
+
+/** Una venta solo existe si el pago fue aprobado. */
+export const sales = sqliteTable(
+  "sales",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    userId: integer("user_id")
+      .notNull()
+      .references(() => users.id),
+    customerId: integer("customer_id")
+      .notNull()
+      .references(() => customers.id),
+    status: text("status", { enum: SALE_STATUSES }).notNull().default("pagada"),
+    /** Base imponible (sin IVA). subtotal + iva = total. */
+    subtotalCents: integer("subtotal_cents").notNull(),
+    discountCents: integer("discount_cents").notNull().default(0),
+    ivaBps: integer("iva_bps").notNull(),
+    ivaCents: integer("iva_cents").notNull(),
+    totalCents: integer("total_cents").notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    index("sales_created_idx").on(t.createdAt),
+    index("sales_status_created_idx").on(t.status, t.createdAt),
+    check("sales_status_check", sql`${t.status} in (${inList(SALE_STATUSES)})`),
+    check(
+      "sales_amounts_check",
+      sql`${t.subtotalCents} >= 0 and ${t.ivaCents} >= 0 and ${t.discountCents} >= 0 and ${t.subtotalCents} + ${t.ivaCents} = ${t.totalCents}`,
+    ),
+  ],
+);
+
+/** Copia nombre y precio del producto al momento de vender. */
+export const saleItems = sqliteTable(
+  "sale_items",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    saleId: integer("sale_id")
+      .notNull()
+      .references(() => sales.id),
+    productId: integer("product_id")
+      .notNull()
+      .references(() => products.id),
+    nameSnapshot: text("name_snapshot").notNull(),
+    unitPriceCents: integer("unit_price_cents").notNull(),
+    qty: integer("qty").notNull(),
+    lineTotalCents: integer("line_total_cents").notNull(),
+  },
+  (t) => [
+    index("sale_items_sale_idx").on(t.saleId),
+    check("sale_items_qty_check", sql`${t.qty} > 0`),
+    check(
+      "sale_items_total_check",
+      sql`${t.lineTotalCents} = ${t.unitPriceCents} * ${t.qty}`,
+    ),
+  ],
+);
+
+/** Todos los intentos de pago. Los rechazados quedan con sale_id nulo. */
+export const paymentAttempts = sqliteTable(
+  "payment_attempts",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    saleId: integer("sale_id").references(() => sales.id),
+    userId: integer("user_id").references(() => users.id),
+    method: text("method", { enum: PAYMENT_METHODS }).notNull(),
+    status: text("status", { enum: PAYMENT_STATUSES }).notNull(),
+    amountCents: integer("amount_cents").notNull(),
+    tenderedCents: integer("tendered_cents"),
+    changeCents: integer("change_cents"),
+    reference: text("reference"),
+    cardLast4: text("card_last4"),
+    reason: text("reason"),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    index("payment_attempts_sale_idx").on(t.saleId),
+    check("payment_method_check", sql`${t.method} in (${inList(PAYMENT_METHODS)})`),
+    check("payment_status_check", sql`${t.status} in (${inList(PAYMENT_STATUSES)})`),
+    check(
+      "payment_approved_has_sale",
+      sql`(${t.status} = 'aprobado' and ${t.saleId} is not null) or (${t.status} = 'rechazado' and ${t.saleId} is null)`,
+    ),
+  ],
+);
+
+export const invoices = sqliteTable(
+  "invoices",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    /** Secuencial; se muestra como 001-001-000000123. */
+    number: integer("number").notNull(),
+    saleId: integer("sale_id")
+      .notNull()
+      .references(() => sales.id),
+    customerId: integer("customer_id")
+      .notNull()
+      .references(() => customers.id),
+    subtotalCents: integer("subtotal_cents").notNull(),
+    discountCents: integer("discount_cents").notNull().default(0),
+    ivaBps: integer("iva_bps").notNull(),
+    ivaCents: integer("iva_cents").notNull(),
+    totalCents: integer("total_cents").notNull(),
+    paymentMethod: text("payment_method", { enum: PAYMENT_METHODS }).notNull(),
+    status: text("status", { enum: SALE_STATUSES }).notNull().default("pagada"),
+    voidReason: text("void_reason"),
+    voidedAt: integer("voided_at", { mode: "timestamp_ms" }),
+    voidedBy: integer("voided_by").references(() => users.id),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    uniqueIndex("invoices_number_unique").on(t.number),
+    uniqueIndex("invoices_sale_unique").on(t.saleId),
+    index("invoices_created_idx").on(t.createdAt),
+    check("invoices_status_check", sql`${t.status} in (${inList(SALE_STATUSES)})`),
+    check(
+      "invoices_void_check",
+      sql`(${t.status} = 'pagada' and ${t.voidedAt} is null) or (${t.status} = 'anulada' and ${t.voidedAt} is not null and ${t.voidReason} is not null)`,
+    ),
+  ],
+);
+
+/** Historial de inventario. qty con signo: + entra, - sale. */
+export const stockMovements = sqliteTable(
+  "stock_movements",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    supplyId: integer("supply_id")
+      .notNull()
+      .references(() => supplies.id),
+    type: text("type", { enum: MOVEMENT_TYPES }).notNull(),
+    qty: integer("qty").notNull(),
+    saleId: integer("sale_id").references(() => sales.id),
+    invoiceId: integer("invoice_id").references(() => invoices.id),
+    userId: integer("user_id").references(() => users.id),
+    note: text("note"),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    index("stock_movements_supply_idx").on(t.supplyId, t.createdAt),
+    check("stock_movements_type_check", sql`${t.type} in (${inList(MOVEMENT_TYPES)})`),
+    check("stock_movements_qty_check", sql`${t.qty} <> 0`),
+  ],
+);
+
+/** Contadores atómicos. "invoice" se incrementa dentro de la transacción de venta. */
+export const counters = sqliteTable("counters", {
+  name: text("name").primaryKey(),
+  value: integer("value").notNull().default(0),
+});
+
+export const promotions = sqliteTable(
+  "promotions",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    title: text("title").notNull(),
+    description: text("description").notNull().default(""),
+    imageUrl: text("image_url"),
+    active: integer("active", { mode: "boolean" }).notNull().default(true),
+    startsAt: integer("starts_at", { mode: "timestamp_ms" }),
+    endsAt: integer("ends_at", { mode: "timestamp_ms" }),
+  },
+  (t) => [index("promotions_active_idx").on(t.active)],
+);
+
+// Relaciones para consultas con `db.query.*`.
+export const categoriesRelations = relations(categories, ({ many }) => ({
+  products: many(products),
+}));
+export const productsRelations = relations(products, ({ one, many }) => ({
+  category: one(categories, { fields: [products.categoryId], references: [categories.id] }),
+  recipe: many(recipes),
+}));
+export const suppliesRelations = relations(supplies, ({ many }) => ({
+  recipes: many(recipes),
+  movements: many(stockMovements),
+}));
+export const recipesRelations = relations(recipes, ({ one }) => ({
+  product: one(products, { fields: [recipes.productId], references: [products.id] }),
+  supply: one(supplies, { fields: [recipes.supplyId], references: [supplies.id] }),
+}));
+export const salesRelations = relations(sales, ({ one, many }) => ({
+  user: one(users, { fields: [sales.userId], references: [users.id] }),
+  customer: one(customers, { fields: [sales.customerId], references: [customers.id] }),
+  items: many(saleItems),
+  payments: many(paymentAttempts),
+  invoice: one(invoices, { fields: [sales.id], references: [invoices.saleId] }),
+}));
+export const saleItemsRelations = relations(saleItems, ({ one }) => ({
+  sale: one(sales, { fields: [saleItems.saleId], references: [sales.id] }),
+  product: one(products, { fields: [saleItems.productId], references: [products.id] }),
+}));
+export const paymentAttemptsRelations = relations(paymentAttempts, ({ one }) => ({
+  sale: one(sales, { fields: [paymentAttempts.saleId], references: [sales.id] }),
+}));
+export const invoicesRelations = relations(invoices, ({ one }) => ({
+  sale: one(sales, { fields: [invoices.saleId], references: [sales.id] }),
+  customer: one(customers, { fields: [invoices.customerId], references: [customers.id] }),
+}));
+export const stockMovementsRelations = relations(stockMovements, ({ one }) => ({
+  supply: one(supplies, { fields: [stockMovements.supplyId], references: [supplies.id] }),
+  user: one(users, { fields: [stockMovements.userId], references: [users.id] }),
+}));
