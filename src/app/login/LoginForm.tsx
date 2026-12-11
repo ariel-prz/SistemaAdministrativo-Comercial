@@ -30,7 +30,8 @@ export function LoginForm() {
       const data = (await res.json()) as ApiError & { home?: string };
       if (!res.ok) {
         const fe: Record<string, string> = {};
-        for (const d of data.error?.details ?? []) fe[String(d.path[0])] = d.message;
+        const det = data.error?.details;
+        if (Array.isArray(det)) for (const d of det) fe[String(d.path[0])] = d.message;
         setFieldErrors(fe);
         setError(Object.keys(fe).length ? null : (data.error?.message ?? "No se pudo iniciar sesión"));
         setPending(false);
