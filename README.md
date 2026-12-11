@@ -28,6 +28,13 @@ Proyecto para VibeThon 2026. Una sola app web responsive para La Rosinelda (hela
 
 14 tablas en `src/db/schema.ts`: `settings`, `users`, `categories`, `products`, `supplies`, `recipes`, `stock_movements`, `customers`, `sales`, `sale_items`, `payment_attempts`, `invoices`, `counters`, `promotions`. Restricciones `CHECK` en la base impiden stock negativo, montos descuadrados y estados inválidos.
 
+## Roles y seguridad
+
+- Sesión en cookie httpOnly con JWT HS256 firmado con `AUTH_SECRET` (mínimo 32 caracteres), vigencia de 12 h.
+- `src/proxy.ts` redirige pantallas: sin sesión a `/login`, y un rol sin permiso a su inicio.
+- Cada ruta de API llama a `requireRole(...)`, que además confirma en la base que el usuario sigue activo. El proxy solo no basta.
+- Mapa de permisos en `src/lib/access.ts`: el cajero entra a `/pos` y ve inventario y facturas en modo consulta. El admin entra a todo.
+
 ## Correr en local
 
 ```bash
