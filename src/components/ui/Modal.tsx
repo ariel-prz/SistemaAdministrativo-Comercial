@@ -18,17 +18,25 @@ export function Modal({
   className?: string;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
+  // Cerrar desde el código (open=false) no debe disparar onClose: solo Esc, la X o el fondo.
+  const closingFromProp = useRef(false);
   useEffect(() => {
     const d = ref.current;
     if (!d) return;
     if (open && !d.open) d.showModal();
-    if (!open && d.open) d.close();
+    if (!open && d.open) {
+      closingFromProp.current = true;
+      d.close();
+    }
   }, [open]);
 
   return (
     <dialog
       ref={ref}
-      onClose={onClose}
+      onClose={() => {
+        if (closingFromProp.current) closingFromProp.current = false;
+        else onClose();
+      }}
       onClick={(e) => e.target === ref.current && onClose()}
       aria-labelledby="modal-title"
       className={cn(

@@ -131,7 +131,7 @@ export function CatalogManager() {
         </div>
       )}
 
-      <ul className="mt-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+      <ul className="mt-6 grid gap-4 sm:grid-cols-2 md:grid-cols-3 2xl:grid-cols-4">
         {products === null && !error &&
           Array.from({ length: 6 }, (_, i) => <li key={i} className="h-72 animate-pulse rounded-[var(--radius-card)] bg-white" />)}
         {products !== null && visible.length === 0 && (
