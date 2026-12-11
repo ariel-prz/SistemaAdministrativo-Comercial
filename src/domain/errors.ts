@@ -11,14 +11,15 @@ export abstract class DomainError extends Error {
     this.name = new.target.name;
   }
 
-  toJSON() {
-    return { error: this.code, message: this.message };
+  /** Datos extra para el cliente (ej. qué insumos faltan). */
+  get details(): unknown {
+    return undefined;
   }
 }
 
 export class ValidationError extends DomainError {
   readonly status = 400;
-  readonly code = "validation_error";
+  readonly code = "validation";
 }
 
 export class UnauthorizedError extends DomainError {
@@ -35,6 +36,10 @@ export class PaymentRejectedError extends DomainError {
     readonly attemptId?: number,
   ) {
     super(message);
+  }
+
+  override get details() {
+    return { attemptId: this.attemptId };
   }
 }
 
@@ -69,7 +74,7 @@ export class InsufficientStockError extends ConflictError {
     super(`Stock insuficiente: ${shortages.map((s) => s.name).join(", ")}`);
   }
 
-  override toJSON() {
-    return { ...super.toJSON(), shortages: this.shortages };
+  override get details() {
+    return { shortages: this.shortages };
   }
 }

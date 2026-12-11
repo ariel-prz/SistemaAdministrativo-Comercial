@@ -11,6 +11,7 @@ export type ProductInput = {
   imageUrl?: string | null;
   layerColor?: string | null;
   featured?: boolean;
+  active?: boolean;
 };
 
 export type ProductFilter = { onlyActive?: boolean; kind?: CategoryKind; featured?: boolean };
@@ -38,6 +39,7 @@ function toEntity(row: Row): Product {
     layerColor: row.layerColor,
     active: row.active,
     featured: row.featured,
+    updatedAt: row.updatedAt,
   });
 }
 

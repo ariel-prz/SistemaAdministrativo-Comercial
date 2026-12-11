@@ -36,11 +36,12 @@ export const productInputSchema = z.object({
   imageUrl: z.url().nullable().optional(),
   layerColor: z.string().regex(/^#[0-9a-fA-F]{6}$/).nullable().optional(),
   featured: z.boolean().optional(),
+  active: z.boolean().optional(),
 });
-export const productPatchSchema = productInputSchema.partial().extend({ active: z.boolean().optional() });
+export const productPatchSchema = productInputSchema.partial();
 
 export const recipeSchema = z.object({
-  ingredients: z.array(z.object({ supplyId: id, qty })).max(30),
+  items: z.array(z.object({ supplyId: id, qty })).max(30),
 });
 
 export const supplyInputSchema = z.object({
@@ -49,6 +50,11 @@ export const supplyInputSchema = z.object({
   stockQty: z.number().int().nonnegative().optional(),
   minQty: z.number().int().nonnegative().optional(),
 });
+
+export const supplyPatchSchema = supplyInputSchema
+  .omit({ stockQty: true })
+  .partial()
+  .extend({ active: z.boolean().optional() });
 
 export const stockEntrySchema = z.object({ qty, note: z.string().max(200).optional() });
 export const stockAdjustSchema = z.object({

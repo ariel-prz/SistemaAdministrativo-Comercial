@@ -13,6 +13,7 @@ export type ProductProps = {
   layerColor: string | null;
   active: boolean;
   featured: boolean;
+  updatedAt?: Date;
 };
 
 const HEX = /^#[0-9a-fA-F]{6}$/;
@@ -29,6 +30,7 @@ export class Product {
   readonly layerColor: string | null;
   readonly active: boolean;
   readonly featured: boolean;
+  readonly updatedAt?: Date;
 
   constructor(props: ProductProps) {
     if (props.name.trim() === "") throw new ValidationError("El producto necesita nombre");
@@ -45,6 +47,7 @@ export class Product {
     this.layerColor = props.layerColor;
     this.active = props.active;
     this.featured = props.featured;
+    this.updatedAt = props.updatedAt;
   }
 
   /** Lanza si el producto no se puede vender (inactivo). */
@@ -64,6 +67,7 @@ export class Product {
       layerColor: this.layerColor,
       active: this.active,
       featured: this.featured,
+      updatedAt: this.updatedAt,
     };
   }
 }
