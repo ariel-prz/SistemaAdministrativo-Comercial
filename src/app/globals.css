@@ -1,26 +1,65 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
+/*
+ * Tokens de marca La Rosinelda (Vibe Pack).
+ * Rosa #E81F76 primario, café del logo para texto, amarillo #F5CE3E de acento.
+ * Contraste: texto blanco pequeño va sobre rosa-600 (5.7:1); rosa-500 solo en superficies grandes.
+ */
+@theme {
+  --color-rosa-50: #fdeef5;
+  --color-rosa-100: #fbd5e6;
+  --color-rosa-200: #f7a9cb;
+  --color-rosa-500: #e81f76;
+  --color-rosa-600: #c7135f;
+  --color-rosa-700: #a00f4c;
+
+  --color-cafe-50: #f7efe8;
+  --color-cafe-100: #ead8c6;
+  --color-cafe-500: #8a5a33;
+  --color-cafe-700: #6b3a14;
+  --color-cafe-900: #3f220b;
+
+  --color-amarillo-100: #fdf3cf;
+  --color-amarillo-400: #f5ce3e;
+  --color-amarillo-500: #e3b51c;
+
+  --color-celeste-100: #dff2fa;
+  --color-celeste-400: #6bc4e8;
+  --color-azul-700: #2b5597;
+  --color-rojo-500: #f32735;
+
+  --color-crema: #fff8f0;
+
+  --font-sans: var(--font-body), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-display-face), Georgia, serif;
+
+  --radius-card: 1.25rem;
+  --shadow-suave: 0 1px 2px rgb(107 58 20 / 0.06), 0 8px 24px -12px rgb(107 58 20 / 0.18);
 }
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+@layer base {
+  html {
+    color-scheme: light;
+  }
+  body {
+    @apply bg-crema text-cafe-900 antialiased;
+  }
+  h1,
+  h2,
+  h3 {
+    @apply font-display text-cafe-700;
+  }
+  :focus-visible {
+    @apply outline-2 outline-offset-2 outline-azul-700;
   }
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }
