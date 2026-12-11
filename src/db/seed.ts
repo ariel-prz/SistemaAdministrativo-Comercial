@@ -17,7 +17,7 @@ const DAY = 24 * 60 * 60 * 1000;
 async function main() {
   const reset = process.argv.includes("--reset");
   const bcrypt = (await import("bcryptjs")).default;
-  const { db, libsql } = await import("./client");
+  const { db, getLibsql } = await import("./client");
   const s = await import("./schema");
   const { count, eq } = await import("drizzle-orm");
 
@@ -253,7 +253,7 @@ async function main() {
   );
   console.log(`Seed listo.\n  ${summary.join("\n  ")}`);
   console.log(`\nCredenciales demo:\n  admin@rosinelda.demo / ${adminPassword}\n  cajero@rosinelda.demo / ${cajeroPassword}`);
-  libsql.close();
+  getLibsql().close();
 }
 
 main().catch((err) => {
