@@ -27,8 +27,8 @@ async function main() {
     process.exit(1);
   }
 
-  const adminPassword = process.env.SEED_ADMIN_PASSWORD ?? "Rosinelda2026!";
-  const cajeroPassword = process.env.SEED_CAJERO_PASSWORD ?? "Cajero2026!";
+  const adminPassword = process.env.SEED_ADMIN_PASSWORD || "Rosinelda2026!";
+  const cajeroPassword = process.env.SEED_CAJERO_PASSWORD || "Cajero2026!";
   const [adminHash, cajeroHash] = await Promise.all([
     bcrypt.hash(adminPassword, 10),
     bcrypt.hash(cajeroPassword, 10),
