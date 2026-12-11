@@ -11,6 +11,7 @@ import { DrizzleSaleRepository, type SaleRepository } from "./SaleRepository";
 import { DrizzleSettingsRepository, type SettingsRepository } from "./SettingsRepository";
 import { DrizzleStockMovementRepository, type StockMovementRepository } from "./StockMovementRepository";
 import { DrizzleSupplyRepository, type SupplyRepository } from "./SupplyRepository";
+import { DrizzleUserRepository, type UserRepository } from "./UserRepository";
 
 /** Todos los repositorios, ligados a un mismo ejecutor (db o transacción). */
 export interface Repositories {
@@ -25,6 +26,7 @@ export interface Repositories {
   payments: PaymentRepository;
   invoices: InvoiceRepository;
   dashboard: DashboardRepository;
+  users: UserRepository;
 }
 
 export function createRepositories(executor: Executor): Repositories {
@@ -40,6 +42,7 @@ export function createRepositories(executor: Executor): Repositories {
     payments: new DrizzlePaymentRepository(executor),
     invoices: new DrizzleInvoiceRepository(executor),
     dashboard: new DrizzleDashboardRepository(executor),
+    users: new DrizzleUserRepository(executor),
   };
 }
 
@@ -72,3 +75,4 @@ export * from "./SaleRepository";
 export * from "./SettingsRepository";
 export * from "./StockMovementRepository";
 export * from "./SupplyRepository";
+export * from "./UserRepository";

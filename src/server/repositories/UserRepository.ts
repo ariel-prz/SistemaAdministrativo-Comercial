@@ -1,6 +1,6 @@
 import { eq } from "drizzle-orm";
-import type { Db } from "@/db/client";
 import { users, type Role } from "@/db/schema";
+import { DrizzleRepository } from "./DrizzleRepository";
 
 export type UserRecord = {
   id: number;
@@ -16,9 +16,7 @@ export interface UserRepository {
   findById(id: number): Promise<UserRecord | null>;
 }
 
-export class DrizzleUserRepository implements UserRepository {
-  constructor(private readonly db: Db) {}
-
+export class DrizzleUserRepository extends DrizzleRepository implements UserRepository {
   async findByEmail(email: string): Promise<UserRecord | null> {
     const [row] = await this.db.select().from(users).where(eq(users.email, email.toLowerCase())).limit(1);
     return row ?? null;

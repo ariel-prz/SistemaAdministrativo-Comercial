@@ -6,6 +6,7 @@
 import { db, type Db } from "@/db/client";
 import { PaymentSimulator } from "@/domain";
 import { createRepositories, DrizzleUnitOfWork } from "./repositories";
+import { AuthService } from "./services/AuthService";
 import {
   CatalogService,
   DashboardService,
@@ -23,6 +24,7 @@ export function buildContainer(database: Db) {
   return {
     repos,
     payments,
+    auth: new AuthService(repos.users),
     settings,
     catalog: new CatalogService(repos, uow),
     inventory: new InventoryService(repos, uow),
@@ -36,7 +38,10 @@ export type Container = ReturnType<typeof buildContainer>;
 
 let instance: Container | undefined;
 
-/** Contenedor de la app con la base configurada en TURSO_DATABASE_URL. */
+/**
+ * Contenedor de la app con la base configurada en TURSO_DATABASE_URL.
+ * `db` es perezoso: construir el contenedor no abre la conexión.
+ */
 export function getContainer(): Container {
   return (instance ??= buildContainer(db));
 }
