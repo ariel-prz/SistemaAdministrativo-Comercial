@@ -35,6 +35,192 @@ Proyecto para VibeThon 2026. Una sola app web responsive para La Rosinelda (hela
 - Cada ruta de API llama a `requireRole(...)`, que además confirma en la base que el usuario sigue activo. El proxy solo no basta.
 - Mapa de permisos en `src/lib/access.ts`: el cajero entra a `/pos` y ve inventario y facturas en modo consulta. El admin entra a todo.
 
+## Arquitectura orientada a objetos
+
+La lógica de negocio vive en clases, separada en tres capas. Cada capa solo conoce a la de abajo, y ninguna pantalla habla directo con la base.
+
+```
+Route handler (src/app/api/*)   valida con Zod, exige rol, llama a UN servicio
+        │
+Servicio (src/server/services)  orquesta el caso de uso y abre transacciones
+        │
+Repositorio (src/server/repositories)  interfaz + implementación Drizzle
+        │
+Dominio (src/domain)            clases puras: reglas, cálculos, validaciones
+```
+
+| Capa | Carpeta | Qué contiene |
+| --- | --- | --- |
+| Dominio | `src/domain/` | `Money`, `IvaRate`, `Product`, `Recipe`, `Supply`, `Cart`, `Customer`, `Invoice`, `LocalCalendar`, estrategias de pago y errores. Sin base de datos ni HTTP: se prueban solas. |
+| Repositorios | `src/server/repositories/` | Una interfaz por agregado (`ProductRepository`, `SupplyRepository`...) y su clase `Drizzle*Repository`, que hereda de `DrizzleRepository`. `DrizzleUnitOfWork` agrupa varios repos en una transacción. |
+| Servicios | `src/server/services/` | `CatalogService`, `InventoryService`, `SaleService`, `InvoiceService`, `DashboardService`, `SettingsService`, `AuthService`. Reciben sus dependencias por constructor. |
+| Composición | `src/server/container.ts` | `getContainer()` crea repos y servicios una sola vez. Es el único lugar que conoce las clases concretas. |
+
+### Diagrama de clases
+
+```mermaid
+classDiagram
+  direction LR
+
+  class Money {
+    +cents: number
+    +of(cents)$ Money
+    +parse(text)$ Money
+    +add(m) Money
+    +subtract(m) Money
+    +times(qty) Money
+    +format() string
+  }
+  class IvaRate {
+    +bps: number
+    +split(total) subtotal, iva
+    +label() string
+  }
+  class Product {
+    +id, name, price: Money
+    +active: boolean
+    +assertSellable()
+  }
+  class Recipe {
+    +productId
+    +ingredients
+    +requirementsFor(units)
+  }
+  class Supply {
+    +stockQty, minQty
+    +isLow() boolean
+    +canCover(qty) boolean
+  }
+  class Cart {
+    +add(product, qty)
+    +totals(ivaRate, discount) SaleTotals
+    +supplyRequirements(recipes)
+  }
+  class Invoice {
+    +number, status
+    +displayNumber: string
+    +void(reason, by)
+  }
+  class PaymentProcessor {
+    <<abstract>>
+    +method
+    +process(amount, input)* PaymentResult
+  }
+  class CashPayment
+  class CardPayment
+  class TransferPayment
+  class PaymentSimulator {
+    +process(amount, input) PaymentResult
+  }
+  class PaymentResult {
+    +status, amount, details
+    +approved()$
+    +rejected()$
+  }
+  class DomainError {
+    <<abstract>>
+    +status: number
+    +code: string
+  }
+  class ValidationError
+  class ConflictError
+  class InsufficientStockError
+  class PaymentRejectedError
+
+  Cart o-- Product
+  Cart ..> Recipe
+  Cart ..> IvaRate
+  Product *-- Money
+  PaymentProcessor <|-- CashPayment
+  PaymentProcessor <|-- CardPayment
+  PaymentProcessor <|-- TransferPayment
+  PaymentSimulator o-- PaymentProcessor
+  PaymentProcessor ..> PaymentResult
+  DomainError <|-- ValidationError
+  DomainError <|-- ConflictError
+  DomainError <|-- PaymentRejectedError
+  ConflictError <|-- InsufficientStockError
+
+  class UnitOfWork {
+    <<interface>>
+    +run(work) T
+  }
+  class Repositories {
+    <<interface>>
+    products, recipes, supplies, sales,
+    invoices, payments, stockMovements ...
+  }
+  class DrizzleRepository {
+    <<abstract>>
+    #db: Executor
+  }
+  class SaleService {
+    +quote(items)
+    +checkout(cmd) CheckoutReceipt
+  }
+  class InvoiceService {
+    +list(), getDetail(id)
+    +void(id, reason, user)
+  }
+  class InventoryService {
+    +registerEntry(), adjust(), history()
+  }
+  class CatalogService {
+    +listActive(), create(), update()
+    +setRecipe(productId, items)
+  }
+  class DashboardService {
+    +summary()
+  }
+
+  DrizzleRepository <|-- DrizzleProductRepository
+  DrizzleRepository <|-- DrizzleSupplyRepository
+  DrizzleRepository <|-- DrizzleInvoiceRepository
+  SaleService --> Repositories
+  SaleService --> UnitOfWork
+  SaleService --> PaymentSimulator
+  SaleService ..> Cart
+  InvoiceService --> UnitOfWork
+  InvoiceService ..> Invoice
+  InventoryService --> UnitOfWork
+  CatalogService --> Repositories
+  DashboardService --> Repositories
+```
+
+### Principios aplicados
+
+| Principio | Dónde se ve |
+| --- | --- |
+| Encapsulamiento | `Money` no se puede crear negativo ni con decimales; `Invoice.void()` es la única forma de anular y lanza si ya estaba anulada. |
+| Herencia | Repositorios Drizzle heredan de `DrizzleRepository`; errores heredan de `DomainError` (status y code propios). |
+| Polimorfismo (Strategy) | `PaymentSimulator` llama `process()` sin saber si es efectivo, tarjeta o transferencia. Un método nuevo es una subclase más. |
+| Inversión de dependencias | Los servicios dependen de interfaces (`ProductRepository`, `UnitOfWork`), no de Drizzle. Los tests cambian la implementación sin tocar el servicio. |
+| Responsabilidad única | Route handler: HTTP. Servicio: caso de uso. Repositorio: SQL. Dominio: reglas. |
+| Unidad de trabajo | `DrizzleUnitOfWork.run()` da repos ligados a una transacción: la venta escribe venta, pago, stock, movimientos y factura juntos o nada. |
+
+Sin framework de inyección de dependencias: `container.ts` construye todo a mano, que alcanza para este tamaño.
+
+### Cómo agregar un módulo
+
+1. Clase de dominio en `src/domain/` si hay reglas propias, con su test.
+2. Interfaz y clase `Drizzle*Repository` en `src/server/repositories/`, registrada en `Repositories`.
+3. Servicio en `src/server/services/` que recibe `Repositories` (y `UnitOfWork` si escribe en varias tablas).
+4. Registrarlo en `buildContainer()`.
+5. Route handler: `api(async (req) => { await requireRole(...); schema.parse(...); return NextResponse.json(await getContainer().x.y()) })`.
+
+### Errores de la API
+
+Siempre `{ error: { code, message, details? } }`. Los mensajes están en español y se pueden mostrar tal cual.
+
+| HTTP | code | Cuándo |
+| --- | --- | --- |
+| 400 | `validation` | Datos inválidos (Zod o reglas de dominio) |
+| 401 / 403 | `unauthenticated` / `forbidden` | Sin sesión o rol no permitido |
+| 402 | `payment_rejected` | Pago simulado rechazado; `details.attemptId` |
+| 404 | `not_found` | Producto, insumo o factura inexistente |
+| 409 | `insufficient_stock` | `details.shortages` con insumo, requerido y disponible |
+| 409 | `conflict` | Factura ya anulada |
+
 ## Correr en local
 
 ```bash
@@ -43,7 +229,7 @@ cp .env.example .env.local     # completa las variables
 npm run db:migrate             # crea las tablas
 npm run db:seed                # datos demo (usa -- --reset para reiniciar)
 npm run db:check               # prueba transacción y rollback contra la base
-npm test                       # tests de dinero e IVA
+npm test                       # dominio, servicios (base libSQL temporal), dinero e IVA
 npm run dev
 ```
 

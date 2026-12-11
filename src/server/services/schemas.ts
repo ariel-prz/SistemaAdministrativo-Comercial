@@ -1,0 +1,68 @@
+/**
+ * Esquemas Zod de entrada para los route handlers. Validan forma y tipos;
+ * las reglas de negocio viven en las clases de dominio y los servicios.
+ */
+import { z } from "zod";
+import { CATEGORY_KINDS, SUPPLY_UNITS } from "@/db/schema";
+
+const id = z.coerce.number().int().positive();
+const cents = z.number().int().nonnegative();
+const qty = z.number().int().positive();
+
+export const paymentInputSchema = z.discriminatedUnion("method", [
+  z.object({ method: z.literal("efectivo"), tenderedCents: cents }),
+  z.object({ method: z.literal("tarjeta"), cardLast4: z.string().regex(/^\d{4}$/) }),
+  z.object({ method: z.literal("transferencia"), reference: z.string().max(40) }),
+]);
+
+export const checkoutSchema = z.object({
+  items: z.array(z.object({ productId: id, qty: qty.max(99) })).min(1).max(50),
+  discountCents: cents.optional(),
+  customer: z
+    .object({
+      idNumber: z.string().regex(/^(\d{10}|\d{13})$/),
+      name: z.string().trim().min(1).max(120),
+      email: z.email().optional().nullable(),
+    })
+    .optional(),
+  payment: paymentInputSchema,
+});
+
+export const productInputSchema = z.object({
+  categoryId: id,
+  name: z.string().trim().min(1).max(80),
+  description: z.string().max(500).optional(),
+  priceCents: cents,
+  imageUrl: z.url().nullable().optional(),
+  layerColor: z.string().regex(/^#[0-9a-fA-F]{6}$/).nullable().optional(),
+  featured: z.boolean().optional(),
+  active: z.boolean().optional(),
+});
+export const productPatchSchema = productInputSchema.partial();
+
+export const recipeSchema = z.object({
+  items: z.array(z.object({ supplyId: id, qty })).max(30),
+});
+
+export const supplyInputSchema = z.object({
+  name: z.string().trim().min(1).max(80),
+  unit: z.enum(SUPPLY_UNITS),
+  stockQty: z.number().int().nonnegative().optional(),
+  minQty: z.number().int().nonnegative().optional(),
+});
+
+export const supplyPatchSchema = supplyInputSchema
+  .omit({ stockQty: true })
+  .partial()
+  .extend({ active: z.boolean().optional() });
+
+export const stockEntrySchema = z.object({ qty, note: z.string().max(200).optional() });
+export const stockAdjustSchema = z.object({
+  delta: z.number().int().refine((n) => n !== 0, "El ajuste no puede ser 0"),
+  note: z.string().trim().min(3).max(200),
+});
+
+export const voidInvoiceSchema = z.object({ reason: z.string().trim().min(5).max(200) });
+export const ivaSchema = z.object({ ivaBps: z.number().int().min(0).max(10_000) });
+export const categoryKindSchema = z.enum(CATEGORY_KINDS);
+export const idParam = id;
