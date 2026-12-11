@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/Button";
 import { cn } from "@/components/ui/cn";
 import { Modal } from "@/components/ui/Modal";
 import { Switch } from "@/components/ui/Switch";
+import { ConeIcon } from "@/components/icons/ConeIcon";
 import { ApiError, apiFetch } from "@/lib/api-client";
 import { formatUSD } from "@/server/money";
 import { ProductForm } from "./ProductForm";
@@ -150,8 +151,8 @@ export function CatalogManager() {
               {p.imageUrl ? (
                 <Image src={p.imageUrl} alt={p.name} fill sizes="(min-width:1280px) 30vw, (min-width:640px) 45vw, 100vw" className="object-cover" />
               ) : (
-                <div className="grid h-full place-items-center text-5xl" aria-hidden="true">
-                  🍨
+                <div className="grid h-full place-items-center">
+                  <ConeIcon className="size-20 opacity-80" />
                 </div>
               )}
               {p.featured && (
@@ -164,7 +165,7 @@ export function CatalogManager() {
             <div className="space-y-3 p-4">
               <div className="flex items-start justify-between gap-3">
                 <div>
-                  <p className="text-xs font-semibold tracking-wide text-cafe-500 uppercase">{catName.get(p.categoryId)}</p>
+                  <p className="text-sm text-cafe-500">{catName.get(p.categoryId)}</p>
                   <h2 className="font-sans text-lg leading-tight font-semibold text-cafe-900">{p.name}</h2>
                 </div>
                 <p className="font-display text-xl text-rosa-600">{formatUSD(p.priceCents)}</p>

@@ -9,7 +9,7 @@ const variants: Record<Variant, string> = {
   ghost: "text-cafe-700 hover:bg-cafe-50",
 };
 const sizes: Record<Size, string> = {
-  md: "h-10 px-4 text-sm",
+  md: "h-11 px-5 text-sm",
   lg: "h-12 px-6 text-base",
 };
 
