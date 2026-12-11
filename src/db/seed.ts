@@ -8,6 +8,7 @@
  * Productos, precios, insumos y recetas son DATOS DE DEMO; reemplazar por el menú real.
  */
 import { config } from "dotenv";
+import type { CategoryKind, SupplyUnit } from "./schema";
 
 config({ path: ".env.local" });
 
@@ -85,10 +86,10 @@ async function main() {
         { name: "Bebidas", kind: "bebida", sort: 5 },
       ])
       .returning();
-    const cat = Object.fromEntries(cats.map((c) => [c.kind, c.id])) as Record<s.CategoryKind, number>;
+    const cat = Object.fromEntries(cats.map((c) => [c.kind, c.id])) as Record<CategoryKind, number>;
 
     // [nombre, unidad, stock inicial, mínimo]
-    const supplyRows: [string, s.SupplyUnit, number, number][] = [
+    const supplyRows: [string, SupplyUnit, number, number][] = [
       ["Helado de mora", "g", 20000, 3000],
       ["Helado de guanábana", "g", 15000, 3000],
       ["Helado de naranjilla", "g", 15000, 3000],
@@ -126,7 +127,7 @@ async function main() {
 
     type ProductSeed = {
       name: string;
-      kind: s.CategoryKind;
+      kind: CategoryKind;
       priceCents: number; // incluye IVA
       description: string;
       featured?: boolean;
