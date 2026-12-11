@@ -1,0 +1,161 @@
+/**
+ * Prueba de integración: servicios reales + repositorios Drizzle contra una base
+ * libSQL temporal en disco (misma migración que producción). Sin mocks.
+ */
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { createClient, type Client } from "@libsql/client";
+import { eq } from "drizzle-orm";
+import { drizzle } from "drizzle-orm/libsql";
+import { migrate } from "drizzle-orm/libsql/migrator";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import * as s from "@/db/schema";
+import { InsufficientStockError, PaymentRejectedError, ConflictError } from "@/domain";
+import type { Container } from "../container";
+import { DrizzleUnitOfWork, type UnitOfWork } from "../repositories";
+import { SaleService } from "./SaleService";
+
+let dir: string;
+let client: Client;
+let db: ReturnType<typeof drizzle<typeof s>>;
+let app: Container;
+const ids = { user: 0, cono: 0, copa: 0, mora: 0, cono_supply: 0 };
+
+beforeAll(async () => {
+  dir = mkdtempSync(join(tmpdir(), "rosinelda-test-"));
+  const url = `file:${join(dir, "test.db")}`;
+  process.env.TURSO_DATABASE_URL = url; // db/client.ts lo exige al importarse
+  client = createClient({ url });
+  db = drizzle(client, { schema: s });
+  await migrate(db, { migrationsFolder: "drizzle" });
+
+  const { buildContainer } = await import("../container");
+  app = buildContainer(db);
+
+  await db.insert(s.settings).values({ key: "iva_bps", value: "1500" });
+  await db.insert(s.customers).values({ idNumber: "9999999999", name: "Consumidor final" });
+  const [u] = await db.insert(s.users).values({ name: "C", email: "c@x", passwordHash: "x", role: "cajero" }).returning();
+  const [cat] = await db.insert(s.categories).values({ name: "Conos", kind: "cono" }).returning();
+  const [mora] = await db.insert(s.supplies).values({ name: "Helado de mora", unit: "g", stockQty: 1000, minQty: 100 }).returning();
+  const [cono] = await db.insert(s.supplies).values({ name: "Cono", unit: "unidad", stockQty: 10, minQty: 2 }).returning();
+  const p1 = await app.catalog.create({ categoryId: cat.id, name: "Cono simple", priceCents: 150 });
+  const p2 = await app.catalog.create({ categoryId: cat.id, name: "Cono doble", priceCents: 250 });
+  await app.catalog.setRecipe(p1.id, [{ supplyId: mora.id, qty: 100 }, { supplyId: cono.id, qty: 1 }]);
+  await app.catalog.setRecipe(p2.id, [{ supplyId: mora.id, qty: 200 }, { supplyId: cono.id, qty: 1 }]);
+  Object.assign(ids, { user: u.id, cono: p1.id, copa: p2.id, mora: mora.id, cono_supply: cono.id });
+});
+
+afterAll(() => {
+  client?.close();
+  rmSync(dir, { recursive: true, force: true });
+});
+
+const stock = async (id: number) =>
+  (await db.select().from(s.supplies).where(eq(s.supplies.id, id)))[0].stockQty;
+
+describe("SaleService.checkout", () => {
+  it("venta en efectivo: factura, vuelto, stock y movimientos en una transacción", async () => {
+    const r = await app.sales.checkout({
+      userId: ids.user,
+      items: [{ productId: ids.cono, qty: 2 }, { productId: ids.copa, qty: 1 }],
+      payment: { method: "efectivo", tenderedCents: 1000 },
+    });
+    expect(r.totals.total.cents).toBe(550);
+    expect(r.totals.subtotal.cents + r.totals.iva.cents).toBe(550);
+    expect(r.payment.details.change?.cents).toBe(450);
+    expect(r.invoice.number).toBe(1);
+    expect(r.invoice.displayNumber).toBe("001-001-000000001");
+    expect(await stock(ids.mora)).toBe(1000 - 400);
+    expect(await stock(ids.cono_supply)).toBe(10 - 3);
+    const moves = await db.select().from(s.stockMovements).where(eq(s.stockMovements.saleId, r.saleId));
+    expect(moves.map((m) => m.qty).sort((a, b) => a - b)).toEqual([-400, -3]);
+  });
+
+  it("tarjeta 0000: guarda el intento rechazado y no crea venta ni toca stock", async () => {
+    const before = await stock(ids.mora);
+    const err = await app.sales
+      .checkout({ userId: ids.user, items: [{ productId: ids.cono, qty: 1 }], payment: { method: "tarjeta", cardLast4: "0000" } })
+      .catch((e) => e);
+    expect(err).toBeInstanceOf(PaymentRejectedError);
+    expect(err.status).toBe(402);
+    const [attempt] = await db.select().from(s.paymentAttempts).where(eq(s.paymentAttempts.id, err.attemptId));
+    expect(attempt.status).toBe("rechazado");
+    expect(attempt.saleId).toBeNull();
+    expect(await stock(ids.mora)).toBe(before);
+    expect(await db.$count(s.sales)).toBe(1);
+  });
+
+  it("stock insuficiente: error 409 sin cobrar", async () => {
+    const err = await app.sales
+      .checkout({ userId: ids.user, items: [{ productId: ids.copa, qty: 4 }], payment: { method: "efectivo", tenderedCents: 5000 } })
+      .catch((e) => e);
+    expect(err).toBeInstanceOf(InsufficientStockError);
+    expect(err.shortages[0].name).toBe("Helado de mora");
+    expect(await db.$count(s.paymentAttempts)).toBe(2); // 1 aprobado + 1 rechazado de antes
+  });
+
+  it("si la guarda falla dentro de la transacción, se deshace todo (rollback)", async () => {
+    // Simula una carrera: la lectura previa ve stock, pero otro cajero lo gastó antes de escribir.
+    const real = new DrizzleUnitOfWork(db);
+    const racy: UnitOfWork = {
+      run: (work) =>
+        real.run((tx) => {
+          tx.supplies.decrement = async () => false;
+          return work(tx);
+        }),
+    };
+    const sales = new SaleService(app.repos, racy, app.payments);
+    const salesBefore = await db.$count(s.sales);
+    const itemsBefore = await db.$count(s.saleItems);
+    const [counterBefore] = await db.select().from(s.counters);
+    await expect(
+      sales.checkout({ userId: ids.user, items: [{ productId: ids.cono, qty: 1 }], payment: { method: "transferencia", reference: "987654" } }),
+    ).rejects.toBeInstanceOf(InsufficientStockError);
+    expect(await db.$count(s.sales)).toBe(salesBefore);
+    expect(await db.$count(s.saleItems)).toBe(itemsBefore);
+    const [counterAfter] = await db.select().from(s.counters);
+    expect(counterAfter).toEqual(counterBefore);
+  });
+});
+
+describe("InvoiceService.void", () => {
+  it("anula, devuelve el stock y no permite anular dos veces", async () => {
+    const r = await app.sales.checkout({
+      userId: ids.user,
+      items: [{ productId: ids.cono, qty: 1 }],
+      customer: { idNumber: "1712345678", name: "Ana" },
+      payment: { method: "transferencia", reference: "123456" },
+    });
+    const mora = await stock(ids.mora);
+    const voided = await app.invoices.void(r.invoice.id, "Cliente se arrepintió", ids.user);
+    expect(voided.isVoided()).toBe(true);
+    expect(await stock(ids.mora)).toBe(mora + 100);
+    const [sale] = await db.select().from(s.sales).where(eq(s.sales.id, r.saleId));
+    expect(sale.status).toBe("anulada");
+    await expect(app.invoices.void(r.invoice.id, "Otra vez más", ids.user)).rejects.toBeInstanceOf(ConflictError);
+    const detail = await app.invoices.getDetail(r.invoice.id);
+    expect(detail.customer?.name).toBe("Ana");
+    expect(detail.items).toHaveLength(1);
+  });
+});
+
+describe("InventoryService", () => {
+  it("ingreso suma y ajuste negativo no deja stock bajo 0", async () => {
+    const before = await stock(ids.cono_supply);
+    await app.inventory.registerEntry(ids.cono_supply, 5, ids.user, "Compra");
+    expect(await stock(ids.cono_supply)).toBe(before + 5);
+    await expect(app.inventory.adjust(ids.cono_supply, -(before + 6), ids.user, "Merma")).rejects.toBeInstanceOf(InsufficientStockError);
+    expect(await stock(ids.cono_supply)).toBe(before + 5);
+  });
+});
+
+describe("DashboardService", () => {
+  it("resume solo ventas pagadas del día", async () => {
+    const d = await app.dashboard.summary();
+    expect(d.today.count).toBe(1); // la segunda venta fue anulada
+    expect(d.today.totalCents).toBe(550);
+    expect(d.last7Days).toHaveLength(7);
+    expect(d.topProducts[0].name).toBe("Cono simple");
+  });
+});
