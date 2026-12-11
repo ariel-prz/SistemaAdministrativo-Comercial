@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "0674952f-02a8-4182-ad39-38c79aebbfa8",
+  "id": "4862987e-7e09-4a48-9785-3301e3cbc52e",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
     "categories": {
@@ -505,6 +505,13 @@
         },
         "image_url": {
           "name": "image_url",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "layer_color": {
+          "name": "layer_color",
           "type": "text",
           "primaryKey": false,
           "notNull": false,

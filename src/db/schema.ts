@@ -92,6 +92,8 @@ export const products = sqliteTable(
     /** Precio de venta CON IVA incluido. */
     priceCents: integer("price_cents").notNull(),
     imageUrl: text("image_url"),
+    /** Color HEX de la capa en "Arma tu helado" (ej. #8E2A5B para mora). */
+    layerColor: text("layer_color"),
     active: integer("active", { mode: "boolean" }).notNull().default(true),
     featured: integer("featured", { mode: "boolean" }).notNull().default(false),
     updatedAt: integer("updated_at", { mode: "timestamp_ms" })

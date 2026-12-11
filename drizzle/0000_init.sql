@@ -75,6 +75,7 @@ CREATE TABLE `products` (
 	`description` text DEFAULT '' NOT NULL,
 	`price_cents` integer NOT NULL,
 	`image_url` text,
+	`layer_color` text,
 	`active` integer DEFAULT true NOT NULL,
 	`featured` integer DEFAULT false NOT NULL,
 	`updated_at` integer NOT NULL,

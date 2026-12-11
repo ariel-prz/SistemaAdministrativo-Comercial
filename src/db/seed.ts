@@ -131,9 +131,18 @@ async function main() {
       priceCents: number; // incluye IVA
       description: string;
       featured?: boolean;
+      layerColor?: string;
       recipe: [supply: string, qty: number][];
     };
-    const flavors = ["mora", "guanábana", "naranjilla", "taxo", "coco"];
+    // Colores de capa para "Arma tu helado" (aproximados al color de cada fruta).
+    const flavorColors: Record<string, string> = {
+      mora: "#8E2A5B",
+      guanábana: "#F4F1E6",
+      naranjilla: "#F2A93B",
+      taxo: "#F5CE3E",
+      coco: "#FFFDF7",
+    };
+    const flavors = Object.keys(flavorColors);
     const productSeeds: ProductSeed[] = [
       ...flavors.map((f, i) => ({
         name: `Helado de ${f}`,
@@ -141,6 +150,7 @@ async function main() {
         priceCents: 150,
         description: `Una bola de helado de paila de ${f}, hecho con fruta natural.`,
         featured: i < 2,
+        layerColor: flavorColors[f],
         recipe: [
           [`Helado de ${f}`, 90],
           ["Vaso desechable", 1],
@@ -207,6 +217,7 @@ async function main() {
           description: p.description,
           priceCents: p.priceCents,
           featured: p.featured ?? false,
+          layerColor: p.layerColor ?? null,
         })
         .returning({ id: s.products.id });
       await tx
