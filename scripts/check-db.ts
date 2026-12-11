@@ -11,7 +11,7 @@ config({ path: ".env.local" });
 class Rollback extends Error {}
 
 async function main() {
-  const { db, libsql } = await import("../src/db/client");
+  const { db, getLibsql } = await import("../src/db/client");
   const s = await import("../src/db/schema");
   const { and, eq, gte, sql } = await import("drizzle-orm");
 
@@ -45,7 +45,7 @@ async function main() {
   if (after.stockQty !== supply.stockQty) throw new Error("El rollback NO restauró el stock");
   console.log("✓ Rollback de transacción restaura el stock");
 
-  libsql.close();
+  getLibsql().close();
   console.log("Base lista para ventas atómicas.");
 }
 
