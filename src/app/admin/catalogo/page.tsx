@@ -1,7 +1,7 @@
-import { Placeholder } from "@/components/panel/Placeholder";
+import { CatalogManager } from "./CatalogManager";
 
 export const metadata = { title: "Catálogo" };
 
-export default function Page() {
-  return <Placeholder title="Catálogo" />;
+export default function CatalogPage() {
+  return <CatalogManager />;
 }
