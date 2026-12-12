@@ -15,8 +15,9 @@ const FOLDERS = new Set(["productos", "promociones"]);
 /** POST multipart: file (imagen) y folder ("productos" | "promociones"). Devuelve { url }. */
 export const POST = api(async (req) => {
   await requireRole("admin");
-  if (!process.env.BLOB_READ_WRITE_TOKEN) {
-    throw new HttpError(503, "Falta conectar Vercel Blob (BLOB_READ_WRITE_TOKEN)", "blob_not_configured");
+  // El SDK acepta el token clásico o, en Vercel, OIDC con BLOB_STORE_ID.
+  if (!process.env.BLOB_READ_WRITE_TOKEN && !process.env.BLOB_STORE_ID) {
+    throw new HttpError(503, "Falta conectar un Blob store público de Vercel", "blob_not_configured");
   }
 
   const form = await req.formData().catch(() => {
