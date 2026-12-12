@@ -137,6 +137,10 @@
   from { transform: translateY(var(--assembled, 0px)); }
   to { transform: none; }
 }
+@keyframes explode-shift {
+  from { transform: translateX(95px); }
+  to { transform: none; }
+}
 @keyframes label-in {
   0%, 45% { opacity: 0; }
   100% { opacity: 1; }
@@ -151,13 +155,20 @@
       animation-timeline: --explode;
       animation-range: contain 5% contain 75%;
     }
+    .explode-shift {
+      animation: explode-shift linear both;
+      animation-timeline: --explode;
+      animation-range: contain 5% contain 75%;
+    }
     .explode-label {
       animation: label-in linear both;
       animation-timeline: --explode;
       animation-range: contain 5% contain 80%;
     }
     @media (min-width: 768px) {
-      .explode-stage { top: 5.5rem; height: calc(100svh - 6.5rem); }
+      /* Escritorio: panel de alto contenido y centrado en la pantalla, no a pantalla completa. */
+      .explode-track { height: 160svh; }
+      .explode-stage { top: max(5.5rem, calc(50svh - 15rem)); height: min(calc(100svh - 6.5rem), 34rem); }
     }
   }
 }
