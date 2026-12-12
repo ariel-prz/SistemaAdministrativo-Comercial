@@ -65,8 +65,8 @@ export function Dashboard({ userName, data, generatedAt }: { userName: string; d
       </header>
 
       {/* KPI: una cifra principal y tres de apoyo */}
-      <section aria-label="Resumen de hoy" className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <div className="rounded-[var(--radius-card)] bg-rosa-600 p-5 text-white shadow-suave sm:col-span-2 lg:col-span-1">
+      <section aria-label="Resumen de hoy" className="mt-6 grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+        <div className="rounded-[var(--radius-card)] bg-rosa-600 p-5 text-white shadow-suave col-span-2 lg:col-span-1">
           <p className="text-sm text-white/90">Ventas de hoy</p>
           <p className="mt-1 text-5xl font-semibold tracking-tight">{formatUSD(data.today.totalCents)}</p>
           <p className="mt-2 text-sm text-white/90">IVA incluido: {formatUSD(data.today.ivaCents)}</p>
@@ -75,7 +75,7 @@ export function Dashboard({ userName, data, generatedAt }: { userName: string; d
         <Tile label="Ticket promedio" value={formatUSD(data.today.averageTicketCents)} hint="Total ÷ número de ventas" />
         <Link
           href="/admin/inventario"
-          className="group rounded-[var(--radius-card)] bg-white p-5 shadow-suave ring-1 ring-transparent transition hover:ring-amarillo-400"
+          className="group col-span-2 rounded-[var(--radius-card)] bg-white p-4 shadow-suave sm:col-span-1 sm:p-5 ring-1 ring-transparent transition hover:ring-amarillo-400"
         >
           <p className="text-sm text-cafe-500">Insumos bajo el mínimo</p>
           <p className="mt-1 text-3xl font-semibold text-cafe-900">{data.lowStockCount}</p>
@@ -190,10 +190,10 @@ export function Dashboard({ userName, data, generatedAt }: { userName: string; d
 
 function Tile({ label, value, hint }: { label: string; value: string; hint: string }) {
   return (
-    <div className="rounded-[var(--radius-card)] bg-white p-5 shadow-suave">
+    <div className="rounded-[var(--radius-card)] bg-white p-4 shadow-suave sm:p-5">
       <p className="text-sm text-cafe-500">{label}</p>
-      <p className="mt-1 text-3xl font-semibold text-cafe-900">{value}</p>
-      <p className="mt-2 text-sm text-cafe-500">{hint}</p>
+      <p className="mt-1 text-2xl font-semibold text-cafe-900 sm:text-3xl">{value}</p>
+      <p className="mt-2 text-xs text-cafe-500 sm:text-sm">{hint}</p>
     </div>
   );
 }
@@ -201,7 +201,7 @@ function Tile({ label, value, hint }: { label: string; value: string; hint: stri
 function Card({ title, subtitle, children }: { title: string; subtitle?: string; children: React.ReactNode }) {
   return (
     <section className="rounded-[var(--radius-card)] bg-white p-5 shadow-suave sm:p-6">
-      <header className="mb-5">
+      <header className="mb-4">
         <h2 className="font-sans text-lg font-semibold text-cafe-900">{title}</h2>
         {subtitle && <p className="text-sm text-cafe-500">{subtitle}</p>}
       </header>

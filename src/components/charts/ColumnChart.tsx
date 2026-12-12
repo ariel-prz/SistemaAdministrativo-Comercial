@@ -31,7 +31,7 @@ export function ColumnChart({ data, formatTick, formatValue, highlightKey, color
   const activeIdx = data.findIndex((d) => d.key === active);
 
   return (
-    <figure aria-label={ariaLabel} className="m-0">
+    <figure aria-label={ariaLabel} className="m-0 pt-3">
       <div className="flex gap-2">
         {/* Eje Y */}
         <div className="relative w-12 shrink-0 text-right text-xs tabular-nums text-cafe-500" style={{ height }} aria-hidden>
