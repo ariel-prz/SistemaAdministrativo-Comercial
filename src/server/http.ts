@@ -32,7 +32,9 @@ export function api<C = unknown>(handler: Handler<C>): Handler<C> {
       return await handler(req, ctx);
     } catch (err) {
       // HttpError y cualquier DomainError (src/domain/errors.ts) traen su propio status y code.
-      if (isStatusError(err)) return jsonError(err.status, err.message, err.code);
+      if (isStatusError(err)) {
+        return jsonError(err.status, err.message, err.code, (err as { details?: unknown }).details);
+      }
       if (err instanceof ZodError) {
         return jsonError(400, "Datos inválidos", "validation", err.issues.map((i) => ({ path: i.path, message: i.message })));
       }

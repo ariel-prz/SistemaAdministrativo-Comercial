@@ -1,0 +1,69 @@
+import type { CategoryKind } from "@/db/schema";
+import { NotFoundError, Product, Recipe, ValidationError, type Ingredient } from "@/domain";
+import type { ProductInput, Repositories, UnitOfWork } from "../repositories";
+
+/** Catálogo: productos, categorías y recetas. */
+export class CatalogService {
+  constructor(
+    private readonly repos: Repositories,
+    private readonly uow: UnitOfWork,
+  ) {}
+
+  /** Lo que ve el sitio público y el POS: solo productos activos. */
+  listActive(kind?: CategoryKind) {
+    return this.repos.products.list({ onlyActive: true, kind });
+  }
+
+  listFeatured() {
+    return this.repos.products.list({ onlyActive: true, featured: true });
+  }
+
+  listAll() {
+    return this.repos.products.list();
+  }
+
+  listCategories() {
+    return this.repos.categories.list();
+  }
+
+  async get(id: number): Promise<Product> {
+    const product = await this.repos.products.findById(id);
+    if (!product) throw new NotFoundError("Producto", id);
+    return product;
+  }
+
+  async create(input: ProductInput): Promise<Product> {
+    await this.assertCategory(input.categoryId);
+    return this.repos.products.create(input);
+  }
+
+  async update(id: number, input: Partial<ProductInput> & { active?: boolean }): Promise<Product> {
+    await this.get(id);
+    if (input.categoryId !== undefined) await this.assertCategory(input.categoryId);
+    const { active, ...rest } = input;
+    if (active !== undefined) await this.repos.products.setActive(id, active);
+    return (await this.repos.products.update(id, rest))!;
+  }
+
+  async getRecipe(productId: number): Promise<Recipe> {
+    await this.get(productId);
+    return this.repos.recipes.findByProduct(productId);
+  }
+
+  /** Reemplaza la receta completa en una transacción. */
+  async setRecipe(productId: number, ingredients: Ingredient[]): Promise<Recipe> {
+    const recipe = new Recipe(productId, ingredients); // valida cantidades y duplicados
+    await this.get(productId);
+    const ids = recipe.ingredients.map((i) => i.supplyId);
+    const found = await this.repos.supplies.findManyByIds(ids);
+    const missing = ids.filter((id) => !found.some((s) => s.id === id));
+    if (missing.length > 0) throw new ValidationError(`Insumos inexistentes: ${missing.join(", ")}`);
+    await this.uow.run((tx) => tx.recipes.replace(recipe));
+    return recipe;
+  }
+
+  private async assertCategory(categoryId: number) {
+    const all = await this.repos.categories.list();
+    if (!all.some((c) => c.id === categoryId)) throw new NotFoundError("Categoría", categoryId);
+  }
+}

@@ -1,13 +1,10 @@
 import "server-only";
 import { cookies } from "next/headers";
-import { db } from "@/db/client";
 import type { Role } from "@/db/schema";
-import { DrizzleUserRepository } from "./repositories/UserRepository";
-import { AuthService } from "./services/AuthService";
+import { getContainer } from "./container";
 import { SESSION_COOKIE, type SessionUser } from "./session";
 
-// Se moverá a src/server/container.ts cuando exista.
-export const authService = new AuthService(new DrizzleUserRepository(db));
+const authService = () => getContainer().auth;
 
 async function sessionToken() {
   return (await cookies()).get(SESSION_COOKIE)?.value;
@@ -15,7 +12,7 @@ async function sessionToken() {
 
 /** Usuario actual o null. Para pantallas (Server Components). */
 export async function getCurrentUser(): Promise<SessionUser | null> {
-  return authService.resolve(await sessionToken());
+  return authService().resolve(await sessionToken());
 }
 
 /**
@@ -25,5 +22,5 @@ export async function getCurrentUser(): Promise<SessionUser | null> {
  *   const user = await requireRole("admin", "cajero");
  */
 export async function requireRole(...roles: Role[]): Promise<SessionUser> {
-  return authService.authorize(await sessionToken(), roles);
+  return authService().authorize(await sessionToken(), roles);
 }
