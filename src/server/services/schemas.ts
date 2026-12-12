@@ -46,6 +46,17 @@ export const productPatchSchema = productInputSchema.partial();
 /** Lo único que un cajero puede cambiar de un producto. strict: rechaza cualquier otro campo. */
 export const productPriceSchema = z.object({ priceCents: cents }).strict();
 
+// Los medios salen solo de nuestro Blob store: así next/image y la CSP (media-src) los aceptan.
+const blobUrl = z
+  .url({ protocol: /^https$/ })
+  .max(500)
+  .refine((u) => new URL(u).hostname.endsWith(".public.blob.vercel-storage.com"), "Sube el archivo desde el panel");
+/** Foto o video de la página pública. Solo los videos llevan póster. */
+export const productMediaSchema = z.discriminatedUnion("kind", [
+  z.object({ kind: z.literal("imagen"), url: blobUrl, alt: z.string().trim().max(160).optional() }),
+  z.object({ kind: z.literal("video"), url: blobUrl, posterUrl: blobUrl.nullable().optional(), alt: z.string().trim().max(160).optional() }),
+]);
+
 export const recipeSchema = z.object({
   items: z.array(z.object({ supplyId: id, qty })).max(30),
 });

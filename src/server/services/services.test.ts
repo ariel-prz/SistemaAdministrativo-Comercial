@@ -196,3 +196,43 @@ describe("PromotionService", () => {
     await expect(app.promotions.get(vigente.id)).rejects.toMatchObject({ status: 404 });
   });
 });
+
+describe("ProductPageService (páginas públicas de producto)", () => {
+  const BLOB = "https://x.public.blob.vercel-storage.com/productos";
+
+  it("encuentra el producto por slug con su receta, sin empaques, y relacionados", async () => {
+    const [vaso] = await db.insert(s.supplies).values({ name: "Vaso desechable", unit: "unidad", stockQty: 5 }).returning();
+    await app.catalog.setRecipe(ids.cono, [
+      { supplyId: ids.mora, qty: 100 },
+      { supplyId: ids.cono_supply, qty: 1 },
+      { supplyId: vaso.id, qty: 1 },
+    ]);
+    const page = await app.productPages.bySlug("cono-simple");
+    expect(page?.product.id).toBe(ids.cono);
+    expect(page?.categoryName).toBe("Conos");
+    expect(page?.ingredients.map((i) => i.name)).toEqual(["Helado de mora", "Cono"]);
+    expect(page?.related.map((r) => r.slug)).toContain("cono-doble");
+    expect(page?.heroVideo).toBeNull();
+  });
+
+  it("slug desconocido o producto inactivo: null", async () => {
+    expect(await app.productPages.bySlug("no-existe")).toBeNull();
+    const cat = (await app.catalog.listCategories())[0];
+    const p = await app.catalog.create({ categoryId: cat.id, name: "Cono oculto", priceCents: 100, active: false });
+    expect(await app.productPages.bySlug("cono-oculto")).toBeNull();
+    expect(p.active).toBe(false);
+  });
+
+  it("medios: se agregan en orden, el primer video es el principal y se quitan por producto", async () => {
+    const foto = await app.catalog.addMedia(ids.copa, { kind: "imagen", url: `${BLOB}/a.webp`, alt: "Foto" });
+    const video = await app.catalog.addMedia(ids.copa, { kind: "video", url: `${BLOB}/v.mp4`, posterUrl: `${BLOB}/p.webp` });
+    expect(video.sort).toBe(foto.sort + 1);
+    const page = await app.productPages.bySlug("cono-doble");
+    expect(page?.media.map((m) => m.id)).toEqual([foto.id, video.id]);
+    expect(page?.heroVideo?.id).toBe(video.id);
+    // Un medio no se puede borrar desde otro producto.
+    await expect(app.catalog.removeMedia(ids.cono, foto.id)).rejects.toThrow(/no existe/);
+    await app.catalog.removeMedia(ids.copa, foto.id);
+    expect((await app.catalog.listMedia(ids.copa)).map((m) => m.id)).toEqual([video.id]);
+  });
+});

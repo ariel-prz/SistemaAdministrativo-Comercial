@@ -1,6 +1,6 @@
 import type { CategoryKind } from "@/db/schema";
 import { ConflictError, NotFoundError, Product, Recipe, ValidationError, type Ingredient } from "@/domain";
-import type { ProductInput, Repositories, UnitOfWork } from "../repositories";
+import type { ProductInput, ProductMediaInput, Repositories, UnitOfWork } from "../repositories";
 
 /** Catálogo: productos, categorías y recetas. */
 export class CatalogService {
@@ -71,6 +71,21 @@ export class CatalogService {
     if (missing.length > 0) throw new ValidationError(`Insumos inexistentes: ${missing.join(", ")}`);
     await this.uow.run((tx) => tx.recipes.replace(recipe));
     return recipe;
+  }
+
+  /** Fotos y videos de la página pública del producto. */
+  async listMedia(productId: number) {
+    await this.get(productId);
+    return this.repos.productMedia.listByProduct(productId);
+  }
+
+  async addMedia(productId: number, input: Omit<ProductMediaInput, "productId">) {
+    await this.get(productId);
+    return this.repos.productMedia.create({ ...input, productId });
+  }
+
+  async removeMedia(productId: number, mediaId: number) {
+    if (!(await this.repos.productMedia.delete(productId, mediaId))) throw new NotFoundError("Medio", mediaId);
   }
 
   private async assertCategory(categoryId: number) {
