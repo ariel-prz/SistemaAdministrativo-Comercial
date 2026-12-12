@@ -6,6 +6,7 @@ import {
   DEFAULT_OPENING_FLOAT_CENTS,
   Money,
   NotFoundError,
+  type NewLedgerEntry,
 } from "@/domain";
 import type { Repositories, UnitOfWork } from "../repositories";
 
@@ -51,11 +52,36 @@ export class CashSessionService {
         const result = session.close(totals, { counted, closedBy: cmd.userId, closedAt: this.now(), note: cmd.note ?? null });
         const ok = await tx.cashSessions.close(session.id, result);
         if (!ok) throw new ConflictError("Esta caja ya fue cerrada");
+        // Contabilidad: las ventas del turno y la diferencia entran al libro en la misma transacción.
+        await tx.ledger.add(CashSessionService.closingEntries(session.id, result, cmd.userId));
         return session.id;
       },
       { reason: cmd.note?.trim() ? `Cierre de caja: ${cmd.note.trim()}` : "Cierre de caja" },
     );
     return this.get(id);
+  }
+
+  /** Filas del libro que deja un cierre: ventas por cuenta y sobrante o faltante. */
+  static closingEntries(
+    sessionId: number,
+    r: { cashNet: Money; card: Money; transfer: Money; differenceCents: number; closedAt: Date },
+    userId: number,
+  ): NewLedgerEntry[] {
+    const base = { occurredAt: r.closedAt, cashSessionId: sessionId, groupId: `caja-${sessionId}`, reversesId: null, userId };
+    const rows: NewLedgerEntry[] = [];
+    if (r.cashNet.cents > 0) rows.push({ ...base, account: "efectivo", kind: "ventas", amountCents: r.cashNet.cents, description: `Ventas en efectivo, caja #${sessionId}` });
+    if (r.card.cents > 0) rows.push({ ...base, account: "banco", kind: "ventas", amountCents: r.card.cents, description: `Ventas con tarjeta, caja #${sessionId}` });
+    if (r.transfer.cents > 0) rows.push({ ...base, account: "banco", kind: "ventas", amountCents: r.transfer.cents, description: `Ventas por transferencia, caja #${sessionId}` });
+    if (r.differenceCents !== 0) {
+      rows.push({
+        ...base,
+        account: "efectivo",
+        kind: "diferencia_caja",
+        amountCents: r.differenceCents,
+        description: `${r.differenceCents > 0 ? "Sobrante" : "Faltante"} de caja #${sessionId}`,
+      });
+    }
+    return rows;
   }
 
   async get(id: number): Promise<CashSession> {

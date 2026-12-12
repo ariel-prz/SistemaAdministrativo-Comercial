@@ -8,7 +8,7 @@
  * con `drizzle-kit generate --custom` que haga DROP TRIGGER + CREATE TRIGGER, usando
  * la salida de `auditTriggersFor(tabla)`. Para eso está el modo --recreate:
  *
- *   npx tsx scripts/gen-audit-triggers.ts --recreate sales,cash_sessions
+ *   npx tsx scripts/gen-audit-triggers.ts --recreate sales,cash_sessions,ledger_entries
  *
  * imprime DROP TRIGGER IF EXISTS + CREATE TRIGGER de esas tablas (pégalo en la migración).
  * OJO: el modo por defecto reescribe 0002 con el esquema ACTUAL; no lo uses sobre una base ya migrada.
@@ -32,8 +32,9 @@ const AUDITED: { table: SQLiteTable; recordId: (row: "NEW" | "OLD") => string }[
 
 /** Auditadas en migraciones posteriores a 0002 (no entran en 0002). */
 const AUDITED_LATER: typeof AUDITED = [
-  // 0004_cash_sessions
+  // 0004_caja_contabilidad
   { table: s.cashSessions, recordId: (r) => `${r}."id"` },
+  { table: s.ledgerEntries, recordId: (r) => `${r}."id"` },
 ];
 
 /** Columnas que nunca entran al rastro. */

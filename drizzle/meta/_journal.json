@@ -33,8 +33,8 @@
     {
       "idx": 4,
       "version": "6",
-      "when": 1797113322095,
-      "tag": "0004_cash_sessions",
+      "when": 1797114007174,
+      "tag": "0004_caja_contabilidad",
       "breakpoints": true
     }
   ]

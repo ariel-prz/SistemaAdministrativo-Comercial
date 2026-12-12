@@ -1,7 +1,7 @@
 /**
  * Convierte objetos de dominio en JSON para la API. Todo importe viaja en centavos (*Cents).
  */
-import type { CartLine, CashSession, PaymentResult, SaleTotals } from "@/domain";
+import type { CartLine, CashSession, LedgerEntry, PaymentResult, SaleTotals } from "@/domain";
 import type { CheckoutReceipt } from "./services";
 
 export function totalsDTO(t: SaleTotals) {
@@ -70,6 +70,7 @@ export function cashSessionDTO(s: CashSession, summary?: ReturnType<CashSession[
           cashNetCents: summary.cashNet.cents,
           cardCents: summary.card.cents,
           transferCents: summary.transfer.cents,
+          drawerMovementsCents: summary.drawerMovementsCents,
           totalSalesCents: summary.totalSales.cents,
           expectedCashCents: summary.expectedCash.cents,
         }
@@ -80,11 +81,31 @@ export function cashSessionDTO(s: CashSession, summary?: ReturnType<CashSession[
           cashNetCents: f.cashNet.cents,
           cardCents: f.card.cents,
           transferCents: f.transfer.cents,
+          drawerMovementsCents: f.drawerMovementsCents,
           totalSalesCents: f.cashNet.cents + f.card.cents + f.transfer.cents,
           expectedCashCents: f.expectedCash.cents,
           countedCashCents: f.counted.cents,
           differenceCents: f.differenceCents,
         }
       : null,
+  };
+}
+
+export function ledgerEntryDTO(e: LedgerEntry) {
+  const p = e.props;
+  return {
+    id: p.id,
+    account: p.account,
+    kind: p.kind,
+    amountCents: p.amountCents,
+    description: p.description,
+    occurredAt: p.occurredAt.toISOString(),
+    cashSessionId: p.cashSessionId,
+    groupId: p.groupId,
+    reversesId: p.reversesId,
+    reversedById: p.reversedById,
+    reversible: e.isReversible && !e.isReversed,
+    userName: p.userName,
+    createdAt: p.createdAt.toISOString(),
   };
 }

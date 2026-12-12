@@ -11,6 +11,7 @@ import { AuthService } from "./services/AuthService";
 import {
   AuditService,
   CashSessionService,
+  LedgerService,
   CatalogService,
   DashboardService,
   InventoryService,
@@ -40,6 +41,7 @@ export function buildContainer(database: Db) {
     productPages: new ProductPageService(repos),
     audit: new AuditService(repos),
     cash: new CashSessionService(repos, uow),
+    ledger: new LedgerService(repos, uow),
   };
 }
 

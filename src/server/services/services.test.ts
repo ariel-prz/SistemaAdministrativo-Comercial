@@ -11,7 +11,7 @@ import { drizzle } from "drizzle-orm/libsql";
 import { migrate } from "drizzle-orm/libsql/migrator";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import * as s from "@/db/schema";
-import { CashRegisterClosedError, CashSessionAlreadyOpenError, ConflictError, InsufficientStockError, PaymentRejectedError } from "@/domain";
+import { CashRegisterClosedError, CashSessionAlreadyOpenError, ConflictError, InsufficientStockError, PaymentRejectedError, ValidationError } from "@/domain";
 import type { Container } from "../container";
 import { DrizzleUnitOfWork, type UnitOfWork } from "../repositories";
 import { SaleService } from "./SaleService";
@@ -306,5 +306,76 @@ describe("CashSessionService (apertura y cierre de caja)", () => {
     await expect(
       db.insert(s.cashSessions).values({ openedBy: ids.user, openedAt: new Date(), openingFloatCents: 0 }),
     ).rejects.toThrow();
+  });
+});
+
+describe("LedgerService (contabilidad: efectivo y banco)", () => {
+  it("saldos, pagos desde el cajón, ventas al cierre, transferencias y correcciones", async () => {
+    // Viene del test anterior una caja abierta con $100 y sin ventas; los cierres previos ya dejaron saldo.
+    const b0 = (await app.ledger.overview()).balances;
+    const bal = (efectivo: number, banco: number) => ({ efectivo: b0.efectivo + efectivo, banco: b0.banco + banco });
+    await db.update(s.supplies).set({ stockQty: 100_000 }); // los tests anteriores agotaron insumos
+
+    await app.ledger.record({ kind: "saldo_inicial", account: "efectivo", amountCents: 20_000, description: "Efectivo al iniciar el sistema", userId: ids.user });
+    await app.ledger.record({ kind: "saldo_inicial", account: "banco", amountCents: 150_000, description: "Saldo en Banco Pichincha", userId: ids.user });
+
+    await app.sales.checkout({ userId: ids.user, items: [{ productId: ids.cono, qty: 2 }], payment: { method: "efectivo", tenderedCents: 500 } }); // 3,00
+    await app.sales.checkout({ userId: ids.user, items: [{ productId: ids.copa, qty: 1 }], payment: { method: "tarjeta", cardLast4: "4242" } }); // 2,50
+
+    // Pago al proveedor con plata del cajón: baja lo que debería haber.
+    await app.ledger.record({ kind: "pago_proveedor", account: "efectivo", amountCents: 1_200, description: "Hielo", fromDrawer: true, userId: ids.user });
+    const live = (await app.cash.current())!;
+    expect(live.summary.drawerMovementsCents).toBe(-1_200);
+    expect(live.summary.expectedCash.cents).toBe(10_000 + 300 - 1_200);
+
+    // Una salida mayor a lo que hay en el cajón se rechaza y no deja rastro.
+    const before = (await app.ledger.overview()).entries.length;
+    await expect(
+      app.ledger.record({ kind: "pago_proveedor", account: "efectivo", amountCents: 50_000, description: "Demasiado", fromDrawer: true, userId: ids.user }),
+    ).rejects.toBeInstanceOf(ValidationError);
+    expect((await app.ledger.overview()).entries.length).toBe(before);
+    // Banco no pasa por el cajón.
+    await expect(
+      app.ledger.record({ kind: "impuesto", account: "banco", amountCents: 100, description: "IVA", fromDrawer: true, userId: ids.user }),
+    ).rejects.toBeInstanceOf(ValidationError);
+
+    // Cierre con faltante de 0,50: entran ventas (efectivo y banco) y la diferencia.
+    const closed = await app.cash.close({ userId: ids.user, countedCashCents: 9_050 });
+    expect(closed.frozen?.drawerMovementsCents).toBe(-1_200);
+    expect(closed.frozen?.differenceCents).toBe(-50);
+    const afterClose = await app.ledger.overview();
+    const fromClose = afterClose.entries.filter((e) => e.props.cashSessionId === closed.id && ["ventas", "diferencia_caja"].includes(e.props.kind));
+    expect(fromClose.map((e) => [e.props.account, e.props.kind, e.props.amountCents]).sort()).toEqual(
+      [["banco", "ventas", 250], ["efectivo", "diferencia_caja", -50], ["efectivo", "ventas", 300]].sort(),
+    );
+    expect(afterClose.balances).toEqual(bal(20_000 - 1_200 + 300 - 50, 150_000 + 250));
+
+    // Impuesto desde el banco y depósito del efectivo al banco.
+    await app.ledger.record({ kind: "impuesto", account: "banco", amountCents: 3_000, description: "IVA de noviembre", date: "2026-12-01", userId: ids.user });
+    const [outId] = await app.ledger.record({ kind: "transferencia", from: "efectivo", amountCents: 5_000, description: "Depósito", userId: ids.user });
+    let o = await app.ledger.overview();
+    expect(o.balances).toEqual(bal(19_050 - 5_000, 150_250 - 3_000 + 5_000));
+    expect(o.entries.find((e) => e.props.kind === "impuesto")!.props.occurredAt.toISOString()).toBe("2026-12-01T17:00:00.000Z");
+
+    // Corregir la transferencia revierte sus dos filas; no se corrige dos veces ni se corrigen ventas.
+    const corr = await app.ledger.reverse(outId, "Depósito duplicado", ids.user);
+    expect(corr).toHaveLength(2);
+    o = await app.ledger.overview();
+    expect(o.balances).toEqual(bal(19_050, 147_250));
+    await expect(app.ledger.reverse(outId, "Otra vez", ids.user)).rejects.toBeInstanceOf(ConflictError);
+    const sale = o.entries.find((e) => e.props.kind === "ventas")!;
+    await expect(app.ledger.reverse(sale.id, "No se puede", ids.user)).rejects.toBeInstanceOf(ValidationError);
+    await expect(app.ledger.reverse(corr[0], "Corregir corrección", ids.user)).rejects.toBeInstanceOf(ValidationError);
+
+    // Fechas futuras no; el libro no se edita ni se borra.
+    await expect(
+      app.ledger.record({ kind: "ingreso_adicional", account: "banco", amountCents: 100, description: "Futuro", date: "2099-01-01", userId: ids.user }),
+    ).rejects.toBeInstanceOf(ValidationError);
+    await expect(db.update(s.ledgerEntries).set({ amountCents: 1 }).where(eq(s.ledgerEntries.id, outId))).rejects.toThrow();
+    await expect(db.delete(s.ledgerEntries).where(eq(s.ledgerEntries.id, outId))).rejects.toThrow();
+
+    // Totales del período por tipo.
+    const pagos = o.totals.find((t) => t.kind === "pago_proveedor" && t.account === "efectivo");
+    expect(pagos?.cents).toBe(-1_200);
   });
 });

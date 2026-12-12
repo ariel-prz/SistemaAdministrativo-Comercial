@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "f3b504a2-89f7-45d1-92fa-87989535f7c2",
+  "id": "433ab973-8390-4500-89c9-83d9357f2575",
   "prevId": "448fb094-74c0-4c35-9b11-445e0c85222f",
   "tables": {
     "audit_context": {
@@ -297,6 +297,13 @@
         },
         "transfer_sales_cents": {
           "name": "transfer_sales_cents",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "drawer_movements_cents": {
+          "name": "drawer_movements_cents",
           "type": "integer",
           "primaryKey": false,
           "notNull": false,
@@ -708,6 +715,187 @@
         "invoices_void_check": {
           "name": "invoices_void_check",
           "value": "(\"invoices\".\"status\" = 'pagada' and \"invoices\".\"voided_at\" is null) or (\"invoices\".\"status\" = 'anulada' and \"invoices\".\"voided_at\" is not null and \"invoices\".\"void_reason\" is not null)"
+        }
+      }
+    },
+    "ledger_entries": {
+      "name": "ledger_entries",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "integer",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": true
+        },
+        "account": {
+          "name": "account",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "kind": {
+          "name": "kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "amount_cents": {
+          "name": "amount_cents",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "description": {
+          "name": "description",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "occurred_at": {
+          "name": "occurred_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "cash_session_id": {
+          "name": "cash_session_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "group_id": {
+          "name": "group_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "reverses_id": {
+          "name": "reverses_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "user_id": {
+          "name": "user_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "ledger_account_occurred_idx": {
+          "name": "ledger_account_occurred_idx",
+          "columns": [
+            "account",
+            "occurred_at"
+          ],
+          "isUnique": false
+        },
+        "ledger_occurred_idx": {
+          "name": "ledger_occurred_idx",
+          "columns": [
+            "occurred_at"
+          ],
+          "isUnique": false
+        },
+        "ledger_session_idx": {
+          "name": "ledger_session_idx",
+          "columns": [
+            "cash_session_id"
+          ],
+          "isUnique": false
+        },
+        "ledger_group_idx": {
+          "name": "ledger_group_idx",
+          "columns": [
+            "group_id"
+          ],
+          "isUnique": false
+        },
+        "ledger_reverses_unique": {
+          "name": "ledger_reverses_unique",
+          "columns": [
+            "reverses_id"
+          ],
+          "isUnique": true
+        }
+      },
+      "foreignKeys": {
+        "ledger_entries_cash_session_id_cash_sessions_id_fk": {
+          "name": "ledger_entries_cash_session_id_cash_sessions_id_fk",
+          "tableFrom": "ledger_entries",
+          "tableTo": "cash_sessions",
+          "columnsFrom": [
+            "cash_session_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "ledger_entries_reverses_id_ledger_entries_id_fk": {
+          "name": "ledger_entries_reverses_id_ledger_entries_id_fk",
+          "tableFrom": "ledger_entries",
+          "tableTo": "ledger_entries",
+          "columnsFrom": [
+            "reverses_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "ledger_entries_user_id_users_id_fk": {
+          "name": "ledger_entries_user_id_users_id_fk",
+          "tableFrom": "ledger_entries",
+          "tableTo": "users",
+          "columnsFrom": [
+            "user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "ledger_account_check": {
+          "name": "ledger_account_check",
+          "value": "\"ledger_entries\".\"account\" in ('efectivo', 'banco')"
+        },
+        "ledger_kind_check": {
+          "name": "ledger_kind_check",
+          "value": "\"ledger_entries\".\"kind\" in ('saldo_inicial', 'ventas', 'diferencia_caja', 'pago_proveedor', 'impuesto', 'ingreso_adicional', 'transferencia', 'correccion')"
+        },
+        "ledger_amount_check": {
+          "name": "ledger_amount_check",
+          "value": "\"ledger_entries\".\"amount_cents\" <> 0"
+        },
+        "ledger_reversal_check": {
+          "name": "ledger_reversal_check",
+          "value": "(\"ledger_entries\".\"kind\" = 'correccion') = (\"ledger_entries\".\"reverses_id\" is not null)"
         }
       }
     },

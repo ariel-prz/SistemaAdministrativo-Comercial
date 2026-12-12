@@ -15,6 +15,8 @@ export type CashSessionTotals = {
   changeGiven: Money;
   card: Money;
   transfer: Money;
+  /** Entradas (+) y salidas (−) manuales de efectivo por el cajón, en centavos con signo. */
+  drawerMovementsCents: number;
 };
 
 /** Lo que queda guardado al cerrar el turno. */
@@ -24,6 +26,7 @@ export type CashSessionClosing = {
   cashNet: Money;
   card: Money;
   transfer: Money;
+  drawerMovementsCents: number;
   expectedCash: Money;
   counted: Money;
   /** contado − esperado: positivo = sobrante, negativo = faltante. */
@@ -81,9 +84,14 @@ export class CashSession {
     return Money.of(cents);
   }
 
-  /** fondo + efectivo recibido − vueltos. */
-  static expectedCash(openingFloat: Money, totals: Pick<CashSessionTotals, "cashTendered" | "changeGiven">): Money {
-    return openingFloat.add(totals.cashTendered).subtract(totals.changeGiven);
+  /** fondo + efectivo recibido − vueltos ± movimientos del cajón. Nunca negativo. */
+  static expectedCash(
+    openingFloat: Money,
+    totals: Pick<CashSessionTotals, "cashTendered" | "changeGiven" | "drawerMovementsCents">,
+  ): Money {
+    const cents = openingFloat.cents + totals.cashTendered.cents - totals.changeGiven.cents + totals.drawerMovementsCents;
+    if (cents < 0) throw new ValidationError("No hay suficiente efectivo en la caja para esa salida");
+    return Money.of(cents);
   }
 
   get id() {

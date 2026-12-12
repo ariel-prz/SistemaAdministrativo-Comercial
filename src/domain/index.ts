@@ -14,6 +14,17 @@ export { LocalCalendar, type DayRange } from "./LocalCalendar";
 export { Invoice, type InvoiceProps, type VoidCommand } from "./Invoice";
 export * from "./payments";
 export {
+  LedgerEntry,
+  MANUAL_KINDS,
+  LEDGER_KIND_LABELS,
+  LEDGER_ACCOUNT_LABELS,
+  type LedgerAccount,
+  type LedgerKind,
+  type ManualKind,
+  type LedgerEntryProps,
+  type NewLedgerEntry,
+} from "./Ledger";
+export {
   CashSession,
   CashSessionAlreadyOpenError,
   CashRegisterClosedError,

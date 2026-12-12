@@ -111,3 +111,37 @@ export const openCashSchema = z.object({ openingFloatCents: cents.optional() }).
 export const closeCashSchema = z
   .object({ countedCashCents: cents, note: z.string().trim().max(500).optional() })
   .strict();
+
+const ledgerAccount = z.enum(["efectivo", "banco"]);
+const ledgerDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Usa el formato AAAA-MM-DD").optional();
+const ledgerText = z.string().trim().min(3).max(200);
+/** Movimiento manual de contabilidad: el monto va en positivo; el tipo decide si entra o sale. */
+export const ledgerMovementSchema = z.discriminatedUnion("kind", [
+  z
+    .object({
+      kind: z.enum(["saldo_inicial", "ingreso_adicional", "pago_proveedor", "impuesto"]),
+      account: ledgerAccount,
+      amountCents: cents.refine((v) => v > 0, "El monto debe ser mayor que cero"),
+      description: ledgerText,
+      date: ledgerDate,
+      fromDrawer: z.boolean().optional(),
+    })
+    .strict(),
+  z
+    .object({
+      kind: z.literal("transferencia"),
+      from: ledgerAccount,
+      amountCents: cents.refine((v) => v > 0, "El monto debe ser mayor que cero"),
+      description: ledgerText,
+      date: ledgerDate,
+      fromDrawer: z.boolean().optional(),
+    })
+    .strict(),
+]);
+export const ledgerReverseSchema = z.object({ reason: z.string().trim().min(5).max(150) }).strict();
+export const ledgerQuerySchema = z.object({
+  from: z.coerce.date().optional(),
+  to: z.coerce.date().optional(),
+  account: ledgerAccount.optional(),
+  limit: z.coerce.number().int().min(1).max(1000).optional(),
+});

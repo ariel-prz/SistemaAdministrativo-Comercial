@@ -3,6 +3,7 @@ import { and, desc, eq, sql } from "drizzle-orm";
 import { cashSessions, paymentAttempts, sales, users } from "@/db/schema";
 import { CashSession, Money, type CashSessionTotals } from "@/domain";
 import { DrizzleRepository } from "./DrizzleRepository";
+import { DrizzleLedgerRepository } from "./LedgerRepository";
 
 export type CashSessionClose = {
   closedBy: number;
@@ -11,6 +12,7 @@ export type CashSessionClose = {
   cashNet: Money;
   card: Money;
   transfer: Money;
+  drawerMovementsCents: number;
   expectedCash: Money;
   counted: Money;
   differenceCents: number;
@@ -54,6 +56,7 @@ function toDomain(r: Row): CashSession {
           cashNet: m(r.cashSalesCents),
           card: m(r.cardSalesCents),
           transfer: m(r.transferSalesCents),
+          drawerMovementsCents: r.drawerMovementsCents ?? 0,
           expectedCash: m(r.expectedCashCents),
           counted: m(r.countedCashCents),
           differenceCents: r.differenceCents ?? 0,
@@ -89,6 +92,7 @@ export class DrizzleCashSessionRepository extends DrizzleRepository implements C
       cashSalesCents: c.cashSalesCents,
       cardSalesCents: c.cardSalesCents,
       transferSalesCents: c.transferSalesCents,
+      drawerMovementsCents: c.drawerMovementsCents,
       expectedCashCents: c.expectedCashCents,
       countedCashCents: c.countedCashCents,
       differenceCents: c.differenceCents,
@@ -125,6 +129,7 @@ export class DrizzleCashSessionRepository extends DrizzleRepository implements C
         cashSalesCents: d.cashNet.cents,
         cardSalesCents: d.card.cents,
         transferSalesCents: d.transfer.cents,
+        drawerMovementsCents: d.drawerMovementsCents,
         expectedCashCents: d.expectedCash.cents,
         countedCashCents: d.counted.cents,
         differenceCents: d.differenceCents,
@@ -157,6 +162,7 @@ export class DrizzleCashSessionRepository extends DrizzleRepository implements C
       changeGiven: Money.of(Number(cash?.change ?? 0)),
       card: Money.of(Number(by.get("tarjeta")?.amount ?? 0)),
       transfer: Money.of(Number(by.get("transferencia")?.amount ?? 0)),
+      drawerMovementsCents: await new DrizzleLedgerRepository(this.db).drawerMovements(id),
     };
   }
 

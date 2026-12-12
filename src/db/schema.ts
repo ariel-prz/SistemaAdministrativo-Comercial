@@ -29,6 +29,17 @@ export const PAYMENT_METHODS = ["efectivo", "tarjeta", "transferencia"] as const
 export const PAYMENT_STATUSES = ["aprobado", "rechazado"] as const;
 export const MEDIA_KINDS = ["imagen", "video"] as const;
 export const CASH_SESSION_STATUSES = ["abierta", "cerrada"] as const;
+export const LEDGER_ACCOUNTS = ["efectivo", "banco"] as const;
+export const LEDGER_KINDS = [
+  "saldo_inicial",
+  "ventas",
+  "diferencia_caja",
+  "pago_proveedor",
+  "impuesto",
+  "ingreso_adicional",
+  "transferencia",
+  "correccion",
+] as const;
 
 export type Role = (typeof ROLES)[number];
 export type CategoryKind = (typeof CATEGORY_KINDS)[number];
@@ -39,6 +50,8 @@ export type PaymentMethod = (typeof PAYMENT_METHODS)[number];
 export type PaymentStatus = (typeof PAYMENT_STATUSES)[number];
 export type MediaKind = (typeof MEDIA_KINDS)[number];
 export type CashSessionStatus = (typeof CASH_SESSION_STATUSES)[number];
+export type LedgerAccount = (typeof LEDGER_ACCOUNTS)[number];
+export type LedgerKind = (typeof LEDGER_KINDS)[number];
 
 const inList = (values: readonly string[]) =>
   sql.raw(values.map((v) => `'${v}'`).join(", "));
@@ -377,7 +390,9 @@ export const cashSessions = sqliteTable(
     cashSalesCents: integer("cash_sales_cents"),
     cardSalesCents: integer("card_sales_cents"),
     transferSalesCents: integer("transfer_sales_cents"),
-    /** fondo + efectivo neto de ventas. */
+    /** Entradas (+) y salidas (−) de efectivo del cajón durante el turno (pagos a proveedores, etc.). */
+    drawerMovementsCents: integer("drawer_movements_cents"),
+    /** fondo + efectivo neto de ventas + movimientos del cajón. */
     expectedCashCents: integer("expected_cash_cents"),
     countedCashCents: integer("counted_cash_cents"),
     /** contado − esperado: positivo = sobrante, negativo = faltante. */
@@ -393,6 +408,42 @@ export const cashSessions = sqliteTable(
       "cash_sessions_closed_check",
       sql`(${t.status} = 'abierta' and ${t.closedAt} is null) or (${t.status} = 'cerrada' and ${t.closedAt} is not null and ${t.countedCashCents} >= 0 and ${t.differenceCents} = ${t.countedCashCents} - ${t.expectedCashCents})`,
     ),
+  ],
+);
+
+/**
+ * Libro de tesorería: cada fila mueve dinero de una cuenta (efectivo o banco).
+ * Monto con signo: + entra, − sale. Saldo = suma. No se edita ni se borra: un error
+ * se corrige con una fila "correccion" que revierte la original (reverses_id).
+ * Con cash_session_id, un movimiento manual de efectivo pasó por el cajón del turno.
+ */
+export const ledgerEntries = sqliteTable(
+  "ledger_entries",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    account: text("account", { enum: LEDGER_ACCOUNTS }).notNull(),
+    kind: text("kind", { enum: LEDGER_KINDS }).notNull(),
+    amountCents: integer("amount_cents").notNull(),
+    description: text("description").notNull(),
+    /** Fecha del hecho (puede ser anterior al registro). */
+    occurredAt: integer("occurred_at", { mode: "timestamp_ms" }).notNull(),
+    cashSessionId: integer("cash_session_id").references(() => cashSessions.id),
+    /** Las dos filas de una transferencia entre cuentas comparten grupo. */
+    groupId: text("group_id"),
+    reversesId: integer("reverses_id").references((): AnySQLiteColumn => ledgerEntries.id),
+    userId: integer("user_id").references(() => users.id),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    index("ledger_account_occurred_idx").on(t.account, t.occurredAt),
+    index("ledger_occurred_idx").on(t.occurredAt),
+    index("ledger_session_idx").on(t.cashSessionId),
+    index("ledger_group_idx").on(t.groupId),
+    uniqueIndex("ledger_reverses_unique").on(t.reversesId),
+    check("ledger_account_check", sql`${t.account} in (${inList(LEDGER_ACCOUNTS)})`),
+    check("ledger_kind_check", sql`${t.kind} in (${inList(LEDGER_KINDS)})`),
+    check("ledger_amount_check", sql`${t.amountCents} <> 0`),
+    check("ledger_reversal_check", sql`(${t.kind} = 'correccion') = (${t.reversesId} is not null)`),
   ],
 );
 
