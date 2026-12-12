@@ -11,8 +11,8 @@ export function PanelShell({ user, children }: { user: SessionUser; children: Re
   const items = navFor(user.role);
   const readOnly = items.filter((i) => i.readOnlyFor?.includes(user.role)).map((i) => i.href);
   return (
-    <div className="min-h-dvh lg:grid lg:grid-cols-[16rem_1fr]">
-      <aside className="sticky top-0 z-10 border-b border-cafe-100 bg-white/90 px-4 py-3 backdrop-blur lg:h-dvh lg:border-r lg:border-b-0 lg:px-5 lg:py-6">
+    <div className="min-h-dvh lg:grid lg:grid-cols-[16rem_1fr] print:block">
+      <aside className="print:hidden sticky top-0 z-10 border-b border-cafe-100 bg-white/90 px-4 py-3 backdrop-blur lg:h-dvh lg:border-r lg:border-b-0 lg:px-5 lg:py-6">
         <div className="flex items-center justify-between gap-3 lg:mb-8 lg:flex-col lg:items-start">
           <Link href={user.role === "admin" ? "/admin" : "/pos"} className="flex items-center gap-3">
             <Logo size={44} />
@@ -31,7 +31,7 @@ export function PanelShell({ user, children }: { user: SessionUser; children: Re
           <LogoutButton />
         </div>
       </aside>
-      <main className="px-4 py-6 sm:px-6 lg:px-10 lg:py-10">{children}</main>
+      <main className="px-4 py-6 sm:px-6 lg:px-10 lg:py-10 print:p-0">{children}</main>
     </div>
   );
 }
