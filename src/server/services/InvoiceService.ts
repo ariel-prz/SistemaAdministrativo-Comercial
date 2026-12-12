@@ -59,6 +59,6 @@ export class InvoiceService {
         })),
       );
       return invoice;
-    });
+    }, { reason: reason.trim() });
   }
 }

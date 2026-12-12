@@ -34,7 +34,7 @@ export class CatalogService {
       throw new ConflictError(`Ya existe la categoría ${name}`);
     }
     const sort = all.reduce((m, c) => Math.max(m, c.sort), 0) + 1;
-    return this.repos.categories.create({ name, kind: input.kind, sort });
+    return this.uow.run((tx) => tx.categories.create({ name, kind: input.kind, sort }));
   }
 
   async get(id: number): Promise<Product> {
@@ -45,15 +45,17 @@ export class CatalogService {
 
   async create(input: ProductInput): Promise<Product> {
     await this.assertCategory(input.categoryId);
-    return this.repos.products.create(input);
+    return this.uow.run((tx) => tx.products.create(input));
   }
 
   async update(id: number, input: Partial<ProductInput> & { active?: boolean }): Promise<Product> {
     await this.get(id);
     if (input.categoryId !== undefined) await this.assertCategory(input.categoryId);
     const { active, ...rest } = input;
-    if (active !== undefined) await this.repos.products.setActive(id, active);
-    return (await this.repos.products.update(id, rest))!;
+    return this.uow.run(async (tx) => {
+      if (active !== undefined) await tx.products.setActive(id, active);
+      return (await tx.products.update(id, rest))!;
+    });
   }
 
   async getRecipe(productId: number): Promise<Recipe> {

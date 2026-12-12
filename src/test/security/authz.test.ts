@@ -58,6 +58,8 @@ const CASES: Case[] = [
   { route: "invoices", method: "GET", access: "staff" },
   { route: "invoices/[id]", method: "GET", access: "staff", id: () => 999_999 },
   { route: "invoices/[id]/void", method: "POST", access: "admin", id: () => 999_999, body: () => ({ reason: "Prueba de anulación" }) },
+  { route: "audit", method: "GET", access: "admin" },
+  { route: "audit/reconciliation", method: "GET", access: "admin" },
   { route: "upload", method: "POST", access: "admin" },
   // Promociones (PR 5). Mientras la ruta no exista en esta rama, sus casos se saltan.
   { route: "promotions", method: "GET", access: "public" },
