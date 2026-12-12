@@ -26,6 +26,7 @@ export const MOVEMENT_TYPES = ["ingreso", "venta", "anulacion", "ajuste"] as con
 export const SALE_STATUSES = ["pagada", "anulada"] as const;
 export const PAYMENT_METHODS = ["efectivo", "tarjeta", "transferencia"] as const;
 export const PAYMENT_STATUSES = ["aprobado", "rechazado"] as const;
+export const MEDIA_KINDS = ["imagen", "video"] as const;
 
 export type Role = (typeof ROLES)[number];
 export type CategoryKind = (typeof CATEGORY_KINDS)[number];
@@ -34,6 +35,7 @@ export type MovementType = (typeof MOVEMENT_TYPES)[number];
 export type SaleStatus = (typeof SALE_STATUSES)[number];
 export type PaymentMethod = (typeof PAYMENT_METHODS)[number];
 export type PaymentStatus = (typeof PAYMENT_STATUSES)[number];
+export type MediaKind = (typeof MEDIA_KINDS)[number];
 
 const inList = (values: readonly string[]) =>
   sql.raw(values.map((v) => `'${v}'`).join(", "));
@@ -141,6 +143,32 @@ export const recipes = sqliteTable(
   (t) => [
     primaryKey({ columns: [t.productId, t.supplyId] }),
     check("recipes_qty_check", sql`${t.qty} > 0`),
+  ],
+);
+
+/**
+ * Fotos y videos de la página pública de cada producto (/menu/[slug]).
+ * Tabla aparte para no tocar `products`: si la migración aún no corrió,
+ * el catálogo y el POS siguen funcionando y la página sale sin medios.
+ */
+export const productMedia = sqliteTable(
+  "product_media",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    productId: integer("product_id")
+      .notNull()
+      .references(() => products.id),
+    kind: text("kind", { enum: MEDIA_KINDS }).notNull(),
+    url: text("url").notNull(),
+    /** Imagen fija que se ve antes de que cargue el video. */
+    posterUrl: text("poster_url"),
+    alt: text("alt").notNull().default(""),
+    sort: integer("sort").notNull().default(0),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    index("product_media_product_idx").on(t.productId, t.sort),
+    check("product_media_kind_check", sql`${t.kind} in (${inList(MEDIA_KINDS)})`),
   ],
 );
 
@@ -325,9 +353,13 @@ export const promotions = sqliteTable(
 export const categoriesRelations = relations(categories, ({ many }) => ({
   products: many(products),
 }));
+export const productMediaRelations = relations(productMedia, ({ one }) => ({
+  product: one(products, { fields: [productMedia.productId], references: [products.id] }),
+}));
 export const productsRelations = relations(products, ({ one, many }) => ({
   category: one(categories, { fields: [products.categoryId], references: [categories.id] }),
   recipe: many(recipes),
+  media: many(productMedia),
 }));
 export const suppliesRelations = relations(supplies, ({ many }) => ({
   recipes: many(recipes),

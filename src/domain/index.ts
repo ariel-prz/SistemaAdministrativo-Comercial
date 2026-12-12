@@ -4,6 +4,8 @@ export { Money } from "./Money";
 export { IvaRate } from "./IvaRate";
 export { Product, type ProductProps } from "./Product";
 export { Recipe, type Ingredient } from "./Recipe";
+export { ProductMedia, type ProductMediaProps } from "./ProductMedia";
+export { Slug } from "./Slug";
 export { Supply, type SupplyProps } from "./Supply";
 export { Promotion, type PromotionProps } from "./Promotion";
 export { Cart, MAX_QTY_PER_LINE, type CartLine, type SaleTotals } from "./Cart";
