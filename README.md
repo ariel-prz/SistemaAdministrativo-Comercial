@@ -17,6 +17,8 @@ Proyecto para VibeThon 2026. Una sola app web responsive para La Rosinelda (hela
 | 7 | Roles admin y cajero | `/login`, `src/proxy.ts`, `requireRole` | Todos |
 | 8 | Sitio promocional | `/`, `/menu`, `/menu/[producto]`, `/arma-tu-helado`; promociones en `/admin/promociones` | Público |
 
+Extra: **Caja** (`/pos/caja`, cajero y admin): apertura con fondo de $100 editable, arqueo en vivo (fondo + efectivo recibido − vueltos; tarjeta y transferencia aparte) y cierre con el efectivo contado, que registra sobrante o faltante. Sin caja abierta el POS no vende. El admin ve el historial de cierres.
+
 Extra: `/admin/ajustes` cambia el IVA (con vista previa del desglose) y los datos del local que salen en la factura.
 
 ### Micro-interacción del Vibe Pack: "Arma tu helado"
@@ -59,7 +61,7 @@ Colores de marca usados: rosa `#E81F76` (primario), café `#6B3A14` (texto) y am
 
 ## Base de datos
 
-17 tablas en `src/db/schema.ts`, migraciones en `drizzle/`: `settings`, `users`, `categories`, `products`, `product_media`, `supplies`, `recipes`, `stock_movements`, `customers`, `sales`, `sale_items`, `payment_attempts`, `invoices`, `counters`, `promotions`, más `audit_log` y `audit_context` (ver Auditoría). Restricciones `CHECK` en la base impiden stock negativo, montos descuadrados y estados inválidos.
+18 tablas en `src/db/schema.ts`, migraciones en `drizzle/`: `settings`, `users`, `categories`, `products`, `product_media`, `supplies`, `recipes`, `stock_movements`, `customers`, `sales`, `sale_items`, `payment_attempts`, `invoices`, `counters`, `promotions`, `cash_sessions` (turnos de caja; `sales.cash_session_id` liga cada venta a su turno), más `audit_log` y `audit_context` (ver Auditoría). Restricciones `CHECK` en la base impiden stock negativo, montos descuadrados y estados inválidos.
 
 ```mermaid
 erDiagram
@@ -182,7 +184,7 @@ erDiagram
 
 ## Auditoría
 
-Toda escritura en las tablas con dinero o control (`products`, `sales`, `invoices`, `supplies`, `settings`, `users`, `recipes`, `customers`, `categories`) deja una fila en `audit_log` con quién, cuándo, desde qué IP, valores antes y después (JSON) y motivo. La capturan 27 triggers de la base, así que no se puede saltar desde el código; la pantalla es `/admin/auditoria` (solo admin) y la API `GET /api/audit` y `GET /api/audit/reconciliation`.
+Toda escritura en las tablas con dinero o control (`products`, `sales`, `invoices`, `supplies`, `settings`, `users`, `recipes`, `customers`, `categories`, `cash_sessions`) deja una fila en `audit_log` con quién, cuándo, desde qué IP, valores antes y después (JSON) y motivo. La capturan 30 triggers de la base, así que no se puede saltar desde el código; la pantalla es `/admin/auditoria` (solo admin) y la API `GET /api/audit` y `GET /api/audit/reconciliation`.
 
 1. `api()` abre un alcance por petición (`RequestScope`, AsyncLocalStorage) con la IP; `requireRole()` le pone el usuario.
 2. `DrizzleUnitOfWork.run()` escribe ese contexto como primera sentencia de la transacción en `audit_context` (una sola fila) y lo borra antes del commit. Es seguro porque Turso serializa las transacciones de escritura.
@@ -385,6 +387,16 @@ classDiagram
     +isCurrent(now) boolean
     +status(now)
   }
+  class CashSession {
+    +openingFloat, status
+    +summarize(totals)
+    +close(totals, count)
+    +expectedCash(float, totals)$
+  }
+  class CashSessionService {
+    +current(), open(cmd), close(cmd)
+    +listRecent()
+  }
   class PromotionService {
     +listCurrent(), listAll()
     +create(), update(), remove()
@@ -412,6 +424,9 @@ classDiagram
   UnitOfWork <|.. DrizzleUnitOfWork
   DrizzleUnitOfWork --> AuditActorSource
   AuditService --> Repositories
+  CashSessionService --> UnitOfWork
+  CashSessionService ..> CashSession
+  SaleService ..> CashSession
 ```
 
 ### Principios aplicados
@@ -448,6 +463,7 @@ Siempre `{ error: { code, message, details? } }`. Los mensajes están en españo
 | 404 | `not_found` | Producto, insumo o factura inexistente |
 | 409 | `insufficient_stock` | `details.shortages` con insumo, requerido y disponible |
 | 409 | `conflict` | Factura ya anulada |
+| 409 | `caja_cerrada` / `caja_abierta` | Vender o cerrar sin caja abierta / abrir con otra caja ya abierta |
 | 429 | `too_many_attempts` | Demasiados intentos de login; `details.retryAfterSeconds` |
 
 ## Correr en local
@@ -467,13 +483,14 @@ Para una base local sin Turso: `TURSO_DATABASE_URL=file:local.db`.
 ## Cómo probarlo (5 minutos)
 
 1. Abre la [portada](https://sistemaadministrativo-comercial.vercel.app): promociones vigentes y favoritos salen de la base. Entra a **Arma tu helado**, elige tres sabores y toppings y toca **Ver el timelapse**.
-2. Entra como **cajero** en `/login`. En el POS agrega una Copa Rosinelda y dos conos, toca **Cobrar**:
+2. Entra como **cajero** en `/login`. El POS pide abrir la caja: deja el fondo de $100 (o cámbialo) y toca **Abrir**. Agrega una Copa Rosinelda y dos conos, toca **Cobrar**:
    - tarjeta terminada en `0000`: el pago se rechaza y no se crea venta;
    - efectivo con un billete de $20: aprobado, muestra el vuelto y la factura.
-3. Intenta abrir `/admin/catalogo` como cajero: te devuelve al POS. Inventario y facturas se ven sin botones de edición.
-4. Cierra sesión y entra como **admin**. En `/admin` el panel ya muestra la venta. En **Facturas** abre la factura, imprímela y anúlala con un motivo: el stock vuelve.
-5. En **Inventario** el historial del insumo muestra la venta y la anulación. Haz un ajuste negativo grande en "Café molido" y aparece la alerta de stock bajo, también en el panel.
-6. En **Catálogo** edita un precio o sube una foto, y cambia la receta. Toca **Página** para subir un video corto y ábrelo con **Ver página**: la copa se llena con la receta al hacer scroll. En **Promociones** crea una con fechas y mírala en la portada. En **Ajustes** cambia el IVA a 12 % y cotiza en el POS: el total no cambia, cambia el desglose.
+3. En **Caja** mira el arqueo en vivo, escribe el efectivo contado y cierra: muestra si cuadra, sobra o falta. Vuelve a abrir la caja para seguir vendiendo.
+4. Intenta abrir `/admin/catalogo` como cajero: te devuelve al POS. Inventario y facturas se ven sin botones de edición.
+5. Cierra sesión y entra como **admin**. En `/admin` el panel ya muestra la venta. En **Facturas** abre la factura, imprímela y anúlala con un motivo: el stock vuelve.
+6. En **Inventario** el historial del insumo muestra la venta y la anulación. Haz un ajuste negativo grande en "Café molido" y aparece la alerta de stock bajo, también en el panel.
+7. En **Catálogo** edita un precio o sube una foto, y cambia la receta. Toca **Página** para subir un video corto y ábrelo con **Ver página**: la copa se llena con la receta al hacer scroll. En **Promociones** crea una con fechas y mírala en la portada. En **Ajustes** cambia el IVA a 12 % y cotiza en el POS: el total no cambia, cambia el desglose.
 
 ## Pruebas automáticas
 
