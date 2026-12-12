@@ -56,7 +56,7 @@ export function ProductForm({
       description: description.trim(),
       priceCents: priceCents!,
       imageUrl,
-      layerColor: kind === "sabor" ? layerColor : null,
+      layerColor: kind === "sabor" || kind === "topping" ? layerColor : null,
       featured,
       active,
     };
@@ -102,7 +102,7 @@ export function ProductForm({
           )}
         </div>
         <Textarea label="Descripción" value={description} onChange={(e) => setDescription(e.target.value)} maxLength={280} error={errors.description} />
-        {kind === "sabor" && (
+        {(kind === "sabor" || kind === "topping") && (
           <label className="flex items-center gap-3 text-sm font-semibold text-cafe-700">
             <input type="color" value={layerColor} onChange={(e) => setLayerColor(e.target.value)} className="size-10 cursor-pointer rounded-lg border border-cafe-100" />
             Color de la capa en &quot;Arma tu helado&quot;
