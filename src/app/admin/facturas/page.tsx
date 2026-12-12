@@ -1,7 +1,7 @@
-import { Placeholder } from "@/components/panel/Placeholder";
+import { InvoiceList } from "./InvoiceList";
 
 export const metadata = { title: "Facturas" };
 
-export default function Page() {
-  return <Placeholder title="Facturas" />;
+export default function InvoicesPage() {
+  return <InvoiceList />;
 }
