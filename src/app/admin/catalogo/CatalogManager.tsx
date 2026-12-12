@@ -9,13 +9,15 @@ import { Switch } from "@/components/ui/Switch";
 import { ConeIcon } from "@/components/icons/ConeIcon";
 import { ApiError, apiFetch } from "@/lib/api-client";
 import { formatUSD } from "@/server/money";
+import { PriceForm } from "./PriceForm";
 import { ProductForm } from "./ProductForm";
 import { RecipeEditor } from "./RecipeEditor";
 import type { Category, Product, Supply } from "./types";
 
-type Dialog = { type: "edit"; product: Product | null } | { type: "recipe"; product: Product } | null;
+type Dialog = { type: "edit"; product: Product | null } | { type: "recipe"; product: Product } | { type: "price"; product: Product } | null;
 
-export function CatalogManager() {
+/** canEdit = admin. El cajero ve el catálogo y solo puede cambiar precios. */
+export function CatalogManager({ canEdit }: { canEdit: boolean }) {
   const [categories, setCategories] = useState<Category[]>([]);
   const [products, setProducts] = useState<Product[] | null>(null);
   const [supplies, setSupplies] = useState<Supply[]>([]);
@@ -30,7 +32,7 @@ export function CatalogManager() {
       const [c, p, s] = await Promise.all([
         apiFetch<{ categories: Category[] }>("/api/categories"),
         apiFetch<{ products: Product[] }>("/api/products"),
-        apiFetch<{ supplies: Supply[] }>("/api/supplies"),
+        canEdit ? apiFetch<{ supplies: Supply[] }>("/api/supplies") : Promise.resolve({ supplies: [] as Supply[] }),
       ]);
       setCategories([...c.categories].sort((a, b) => a.sort - b.sort));
       setProducts(p.products);
@@ -39,7 +41,7 @@ export function CatalogManager() {
     } catch (e) {
       setError(e instanceof ApiError ? e.message : "No se pudo cargar el catálogo");
     }
-  }, []);
+  }, [canEdit]);
 
   useEffect(() => {
     // Carga inicial de datos desde la API al montar.
@@ -88,11 +90,14 @@ export function CatalogManager() {
           <h1 className="text-3xl font-semibold">Catálogo</h1>
           <p className="mt-1 text-cafe-500">
             {products ? `${products.filter((p) => p.active).length} activos de ${products.length}` : "Cargando…"} · precios con IVA incluido
+            {!canEdit && " · puedes cambiar precios"}
           </p>
         </div>
-        <Button onClick={() => setDialog({ type: "edit", product: null })} disabled={!categories.length}>
-          + Nuevo producto
-        </Button>
+        {canEdit && (
+          <Button onClick={() => setDialog({ type: "edit", product: null })} disabled={!categories.length}>
+            + Nuevo producto
+          </Button>
+        )}
       </div>
 
       <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:items-center">
@@ -170,6 +175,7 @@ export function CatalogManager() {
                 </div>
                 <p className="font-display text-xl text-rosa-600">{formatUSD(p.priceCents)}</p>
               </div>
+              {canEdit ? (
               <div className="flex items-center justify-between gap-2 border-t border-cafe-100 pt-3">
                 <label className="flex items-center gap-2 text-sm text-cafe-700">
                   <Switch checked={p.active} onChange={(v) => void patch(p, { active: v })} label={`Activo: ${p.name}`} />
@@ -179,11 +185,22 @@ export function CatalogManager() {
                   <Button variant="ghost" onClick={() => setDialog({ type: "recipe", product: p })}>
                     Receta
                   </Button>
+                  <Button variant="ghost" onClick={() => setDialog({ type: "price", product: p })}>
+                    Precio
+                  </Button>
                   <Button variant="secondary" onClick={() => setDialog({ type: "edit", product: p })}>
                     Editar
                   </Button>
                 </div>
               </div>
+              ) : (
+                <div className="flex items-center justify-between gap-2 border-t border-cafe-100 pt-3">
+                  <span className="text-sm text-cafe-500">{p.active ? "Activo" : "Inactivo"}</span>
+                  <Button variant="secondary" onClick={() => setDialog({ type: "price", product: p })}>
+                    Cambiar precio
+                  </Button>
+                </div>
+              )}
             </div>
           </li>
         ))}
@@ -197,6 +214,22 @@ export function CatalogManager() {
       >
         {dialog?.type === "edit" && (
           <ProductForm product={dialog.product} categories={categories} onSaved={saved} onCancel={() => setDialog(null)} />
+        )}
+      </Modal>
+      <Modal
+        open={dialog?.type === "price"}
+        onClose={() => setDialog(null)}
+        title={dialog?.type === "price" ? `Precio: ${dialog.product.name}` : "Precio"}
+      >
+        {dialog?.type === "price" && (
+          <PriceForm
+            product={dialog.product}
+            onSaved={(p) => {
+              saved(p);
+              setToast("Precio actualizado");
+            }}
+            onCancel={() => setDialog(null)}
+          />
         )}
       </Modal>
       <Modal open={dialog?.type === "recipe"} onClose={() => setDialog(null)} title={dialog?.type === "recipe" ? `Receta: ${dialog.product.name}` : "Receta"}>

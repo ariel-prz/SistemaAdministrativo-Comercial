@@ -14,6 +14,7 @@ const checkout = () => import("@/app/api/checkout/route");
 const quote = () => import("@/app/api/checkout/quote/route");
 const products = () => import("@/app/api/products/route");
 const product = () => import("@/app/api/products/[id]/route");
+const price = () => import("@/app/api/products/[id]/price/route");
 const invoice = () => import("@/app/api/invoices/[id]/route");
 const settings = () => import("@/app/api/settings/route");
 
@@ -94,6 +95,39 @@ describe("precios y totales", () => {
     const r = await sell({ items: line(), payment: { method: "efectivo", tenderedCents: 1 } });
     expect(r.status).toBe(402);
     expect((await getWorld().db.select().from(s.sales)).length).toBe(before);
+  });
+});
+
+describe("cambio de precio por el cajero", () => {
+  const patchPrice = async (body: unknown) => {
+    const id = getWorld().ids.product;
+    const res = await (await price()).PATCH(req("PATCH", `/api/products/${id}/price`, body), ctx(id));
+    return { status: res.status, body: await res.json() };
+  };
+
+  it("el cajero cambia el precio y la siguiente venta lo usa", async () => {
+    await actAs("cajero");
+    const r = await patchPrice({ priceCents: 333 });
+    expect(r.status).toBe(200);
+    expect(r.body.product.priceCents).toBe(333);
+    const sale = await sell({ items: line(1), payment: cash });
+    expect(sale.body.invoice.totalCents).toBe(333);
+  });
+
+  it("solo acepta el precio: cualquier otro campo da 400 y no cambia nada", async () => {
+    await actAs("cajero");
+    const before = (await (await product()).GET(req("GET", "/"), ctx(getWorld().ids.product))).json();
+    const r = await patchPrice({ priceCents: 100, name: "Hackeado", active: false });
+    expect(r.status).toBe(400);
+    const after = await (await (await product()).GET(req("GET", "/"), ctx(getWorld().ids.product))).json();
+    expect(after.product.name).toBe((await before).product.name);
+    expect(after.product.priceCents).toBe(333);
+  });
+
+  it("precio negativo o con decimales: 400", async () => {
+    await actAs("cajero");
+    expect((await patchPrice({ priceCents: -1 })).status).toBe(400);
+    expect((await patchPrice({ priceCents: 1.5 })).status).toBe(400);
   });
 });
 

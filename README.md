@@ -8,7 +8,7 @@ Proyecto para VibeThon 2026. Una sola app web responsive para La Rosinelda (hela
 
 | # | Módulo | Dónde | Quién |
 | --- | --- | --- | --- |
-| 1 | Catálogo con fotos (Vercel Blob) | `/admin/catalogo` | Admin |
+| 1 | Catálogo con fotos (Vercel Blob) | `/admin/catalogo` | Admin; el cajero cambia precios |
 | 2 | Punto de venta | `/pos` | Cajero y admin |
 | 3 | Pago simulado (efectivo con vuelto, tarjeta, transferencia) | Botón "Cobrar" del POS | Cajero y admin |
 | 4 | Facturación imprimible y anulación | `/admin/facturas` | Admin; el cajero consulta |
@@ -164,7 +164,7 @@ erDiagram
 - Sesión en cookie httpOnly con JWT HS256 firmado con `AUTH_SECRET` (mínimo 32 caracteres), vigencia de 12 h.
 - `src/proxy.ts` redirige pantallas: sin sesión a `/login`, y un rol sin permiso a su inicio.
 - Cada ruta de API llama a `requireRole(...)`, que además confirma en la base que el usuario sigue activo. El proxy solo no basta.
-- Mapa de permisos en `src/lib/access.ts`: el cajero entra a `/pos` y ve inventario y facturas en modo consulta. El admin entra a todo.
+- Mapa de permisos en `src/lib/access.ts`: el cajero entra a `/pos`, ve inventario y facturas en modo consulta y en Catálogo solo puede cambiar precios (`PATCH /api/products/:id/price`, que rechaza cualquier otro campo). El admin entra a todo.
 
 ### Medidas de seguridad y cómo se prueban
 

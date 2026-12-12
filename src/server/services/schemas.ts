@@ -43,6 +43,8 @@ export const productInputSchema = z.object({
   active: z.boolean().optional(),
 });
 export const productPatchSchema = productInputSchema.partial();
+/** Lo único que un cajero puede cambiar de un producto. strict: rechaza cualquier otro campo. */
+export const productPriceSchema = z.object({ priceCents: cents }).strict();
 
 export const recipeSchema = z.object({
   items: z.array(z.object({ supplyId: id, qty })).max(30),

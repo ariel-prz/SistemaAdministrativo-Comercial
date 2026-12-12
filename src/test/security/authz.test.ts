@@ -29,6 +29,7 @@ const CASES: Case[] = [
   { route: "products", method: "POST", access: "admin", body: () => ({ categoryId: ids().category, name: "Nuevo", priceCents: 100 }) },
   { route: "products/[id]", method: "GET", access: "public", id: () => ids().product },
   { route: "products/[id]", method: "PATCH", access: "admin", id: () => ids().product, body: () => ({ name: "Cono simple" }) },
+  { route: "products/[id]/price", method: "PATCH", access: "staff", id: () => ids().product, body: () => ({ priceCents: 175 }) },
   { route: "products/[id]/recipe", method: "GET", access: "admin", id: () => ids().product },
   { route: "products/[id]/recipe", method: "PUT", access: "admin", id: () => ids().product, body: () => ({ items: [{ supplyId: ids().supply, qty: 100 }] }) },
   { route: "supplies", method: "GET", access: "staff" },
