@@ -61,7 +61,7 @@ async function main() {
       { key: "iva_bps", value: "1500" },
       { key: "business_name", value: "La Rosinelda" },
       { key: "business_tagline", value: "Heladería, cafetería y frutería desde 1988" },
-      { key: "business_address", value: "Ibarra, Ecuador" },
+      { key: "business_address", value: "Bartolomé García 345 y Av. Teodoro Gómez, Ibarra" },
       { key: "business_ruc", value: "1099999999001" }, // ficticio
     ]);
     await tx.insert(s.counters).values({ name: "invoice", value: 0 });
