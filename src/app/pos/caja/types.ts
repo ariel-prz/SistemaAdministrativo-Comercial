@@ -17,6 +17,7 @@ export type CashSessionJSON = {
     cashNetCents: number;
     cardCents: number;
     transferCents: number;
+    drawerMovementsCents: number;
     totalSalesCents: number;
     expectedCashCents: number;
   } | null;
@@ -25,6 +26,7 @@ export type CashSessionJSON = {
     cashNetCents: number;
     cardCents: number;
     transferCents: number;
+    drawerMovementsCents: number;
     totalSalesCents: number;
     expectedCashCents: number;
     countedCashCents: number;

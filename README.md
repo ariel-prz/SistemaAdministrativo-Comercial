@@ -19,6 +19,8 @@ Proyecto para VibeThon 2026. Una sola app web responsive para La Rosinelda (hela
 
 Extra: **Caja** (`/pos/caja`, cajero y admin): apertura con fondo de $100 editable, arqueo en vivo (fondo + efectivo recibido − vueltos; tarjeta y transferencia aparte) y cierre con el efectivo contado, que registra sobrante o faltante. Sin caja abierta el POS no vende. El admin ve el historial de cierres.
 
+Extra: **Contabilidad** (`/admin/contabilidad`, solo admin): saldo actual en efectivo (incluye el fondo de caja) y en el banco. Las ventas entran solas al cerrar cada caja (efectivo a Efectivo; tarjeta y transferencia a Banco) junto con el sobrante o faltante. A mano se registran pagos a proveedores, impuestos, ingresos adicionales, saldos iniciales y depósitos entre efectivo y banco; un pago marcado "del cajón" baja lo que debería haber en la caja abierta. El libro no se edita: un error se corrige con un movimiento inverso.
+
 Extra: `/admin/ajustes` cambia el IVA (con vista previa del desglose) y los datos del local que salen en la factura.
 
 ### Micro-interacción del Vibe Pack: "Arma tu helado"
@@ -61,7 +63,7 @@ Colores de marca usados: rosa `#E81F76` (primario), café `#6B3A14` (texto) y am
 
 ## Base de datos
 
-18 tablas en `src/db/schema.ts`, migraciones en `drizzle/`: `settings`, `users`, `categories`, `products`, `product_media`, `supplies`, `recipes`, `stock_movements`, `customers`, `sales`, `sale_items`, `payment_attempts`, `invoices`, `counters`, `promotions`, `cash_sessions` (turnos de caja; `sales.cash_session_id` liga cada venta a su turno), más `audit_log` y `audit_context` (ver Auditoría). Restricciones `CHECK` en la base impiden stock negativo, montos descuadrados y estados inválidos.
+19 tablas en `src/db/schema.ts`, migraciones en `drizzle/`: `settings`, `users`, `categories`, `products`, `product_media`, `supplies`, `recipes`, `stock_movements`, `customers`, `sales`, `sale_items`, `payment_attempts`, `invoices`, `counters`, `promotions`, `cash_sessions` (turnos de caja; `sales.cash_session_id` liga cada venta a su turno), `ledger_entries` (libro de efectivo y banco, solo agregar), más `audit_log` y `audit_context` (ver Auditoría). Restricciones `CHECK` en la base impiden stock negativo, montos descuadrados y estados inválidos.
 
 ```mermaid
 erDiagram
@@ -184,7 +186,7 @@ erDiagram
 
 ## Auditoría
 
-Toda escritura en las tablas con dinero o control (`products`, `sales`, `invoices`, `supplies`, `settings`, `users`, `recipes`, `customers`, `categories`, `cash_sessions`) deja una fila en `audit_log` con quién, cuándo, desde qué IP, valores antes y después (JSON) y motivo. La capturan 30 triggers de la base, así que no se puede saltar desde el código; la pantalla es `/admin/auditoria` (solo admin) y la API `GET /api/audit` y `GET /api/audit/reconciliation`.
+Toda escritura en las tablas con dinero o control (`products`, `sales`, `invoices`, `supplies`, `settings`, `users`, `recipes`, `customers`, `categories`, `cash_sessions`, `ledger_entries`) deja una fila en `audit_log` con quién, cuándo, desde qué IP, valores antes y después (JSON) y motivo. La capturan 33 triggers de la base, así que no se puede saltar desde el código; la pantalla es `/admin/auditoria` (solo admin) y la API `GET /api/audit` y `GET /api/audit/reconciliation`.
 
 1. `api()` abre un alcance por petición (`RequestScope`, AsyncLocalStorage) con la IP; `requireRole()` le pone el usuario.
 2. `DrizzleUnitOfWork.run()` escribe ese contexto como primera sentencia de la transacción en `audit_context` (una sola fila) y lo borra antes del commit. Es seguro porque Turso serializa las transacciones de escritura.
@@ -393,6 +395,15 @@ classDiagram
     +close(totals, count)
     +expectedCash(float, totals)$
   }
+  class LedgerEntry {
+    +account efectivo|banco, kind, amountCents
+    +manual(input)$, transfer(input)$
+    +reversal(input)
+  }
+  class LedgerService {
+    +record(cmd), reverse(id, reason)
+    +overview(filter)
+  }
   class CashSessionService {
     +current(), open(cmd), close(cmd)
     +listRecent()
@@ -427,6 +438,9 @@ classDiagram
   CashSessionService --> UnitOfWork
   CashSessionService ..> CashSession
   SaleService ..> CashSession
+  CashSessionService ..> LedgerEntry
+  LedgerService --> UnitOfWork
+  LedgerService ..> LedgerEntry
 ```
 
 ### Principios aplicados
@@ -486,7 +500,7 @@ Para una base local sin Turso: `TURSO_DATABASE_URL=file:local.db`.
 2. Entra como **cajero** en `/login`. El POS pide abrir la caja: deja el fondo de $100 (o cámbialo) y toca **Abrir**. Agrega una Copa Rosinelda y dos conos, toca **Cobrar**:
    - tarjeta terminada en `0000`: el pago se rechaza y no se crea venta;
    - efectivo con un billete de $20: aprobado, muestra el vuelto y la factura.
-3. En **Caja** mira el arqueo en vivo, escribe el efectivo contado y cierra: muestra si cuadra, sobra o falta. Vuelve a abrir la caja para seguir vendiendo.
+3. En **Caja** mira el arqueo en vivo, escribe el efectivo contado y cierra: muestra si cuadra, sobra o falta. Vuelve a abrir la caja para seguir vendiendo. Como admin, en **Contabilidad** registra los saldos iniciales y un pago a proveedor "del cajón": el arqueo de la caja abierta lo descuenta, y al cerrar las ventas aparecen solas en el libro.
 4. Intenta abrir `/admin/catalogo` como cajero: te devuelve al POS. Inventario y facturas se ven sin botones de edición.
 5. Cierra sesión y entra como **admin**. En `/admin` el panel ya muestra la venta. En **Facturas** abre la factura, imprímela y anúlala con un motivo: el stock vuelve.
 6. En **Inventario** el historial del insumo muestra la venta y la anulación. Haz un ajuste negativo grande en "Café molido" y aparece la alerta de stock bajo, también en el panel.

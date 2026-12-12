@@ -9,6 +9,7 @@ describe("access", () => {
   it("cajero entra a POS, facturas, inventario y catálogo (solo precios), no al resto", () => {
     expect(canAccess("cajero", "/pos")).toBe(true);
     expect(canAccess("cajero", "/pos/caja")).toBe(true);
+    expect(canAccess("cajero", "/admin/contabilidad")).toBe(false);
     expect(canAccess("cajero", "/admin/facturas")).toBe(true);
     expect(canAccess("cajero", "/admin/facturas/12")).toBe(true);
     expect(canAccess("cajero", "/admin/inventario")).toBe(true);

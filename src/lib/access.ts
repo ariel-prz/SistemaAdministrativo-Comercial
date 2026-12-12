@@ -13,6 +13,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
   { href: "/admin/catalogo", label: "Catálogo", roles: ["admin", "cajero"] },
   { href: "/admin/inventario", label: "Inventario", roles: ["admin", "cajero"], readOnlyFor: ["cajero"] },
   { href: "/admin/facturas", label: "Facturas", roles: ["admin", "cajero"], readOnlyFor: ["cajero"] },
+  { href: "/admin/contabilidad", label: "Contabilidad", roles: ["admin"] },
   { href: "/admin/promociones", label: "Promociones", roles: ["admin"] },
   { href: "/admin/ajustes", label: "Ajustes", roles: ["admin"] },
   { href: "/admin/auditoria", label: "Auditoría", roles: ["admin"] },

@@ -179,6 +179,13 @@ function OpenSession({
             <Row label="Fondo inicial" value={formatUSD(session.openingFloatCents)} hint={session.openedByName ? `Abrió ${session.openedByName}` : undefined} />
             <Row label="Recibido en efectivo" value={`+ ${formatUSD(s.cashTenderedCents)}`} />
             <Row label="Vueltos entregados" value={`− ${formatUSD(s.changeGivenCents)}`} />
+            {s.drawerMovementsCents !== 0 && (
+              <Row
+                label={s.drawerMovementsCents < 0 ? "Pagos con efectivo del cajón" : "Ingresos al cajón"}
+                value={`${s.drawerMovementsCents < 0 ? "−" : "+"} ${formatUSD(Math.abs(s.drawerMovementsCents))}`}
+                hint="Registrados en Contabilidad"
+              />
+            )}
             <Row label="Debería haber" value={formatUSD(s.expectedCashCents)} strong />
           </dl>
           <p className="mt-3 text-sm text-cafe-500">
@@ -238,6 +245,9 @@ function ClosedSummary({ session, onDismiss }: { session: CashSessionJSON; onDis
         <Row label="Efectivo neto de ventas" value={formatUSD(c.cashNetCents)} />
         <Row label="Tarjeta" value={formatUSD(c.cardCents)} />
         <Row label="Transferencia" value={formatUSD(c.transferCents)} />
+        {c.drawerMovementsCents !== 0 && (
+          <Row label="Movimientos del cajón" value={`${c.drawerMovementsCents < 0 ? "−" : "+"} ${formatUSD(Math.abs(c.drawerMovementsCents))}`} />
+        )}
         <Row label="Debería haber" value={formatUSD(c.expectedCashCents)} strong />
         <Row label="Contado" value={formatUSD(c.countedCashCents)} strong />
       </dl>
