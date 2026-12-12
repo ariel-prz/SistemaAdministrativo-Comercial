@@ -321,6 +321,63 @@ export const promotions = sqliteTable(
   (t) => [index("promotions_active_idx").on(t.active)],
 );
 
+export const AUDIT_OPS = ["INSERT", "UPDATE", "DELETE"] as const;
+export type AuditOp = (typeof AUDIT_OPS)[number];
+
+/**
+ * Rastro de auditoría. Lo escriben SOLO los triggers de drizzle/0002_audit_triggers.sql;
+ * otros triggers impiden editarlo o borrarlo. Tabla STRICT (se agrega a mano en 0001).
+ * `origin` = api | seed | consola | sin_contexto (escritura que no pasó por UnitOfWork).
+ */
+export const auditLog = sqliteTable(
+  "audit_log",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    entity: text("entity").notNull(),
+    recordId: text("record_id").notNull(),
+    op: text("op", { enum: AUDIT_OPS }).notNull(),
+    oldValue: text("old_value"),
+    newValue: text("new_value"),
+    /** ISO 8601 UTC con milisegundos, puesto por la base. */
+    at: text("at").notNull().default(sql`(strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))`),
+    userId: integer("user_id"),
+    userName: text("user_name"),
+    role: text("role"),
+    ip: text("ip"),
+    origin: text("origin").notNull(),
+    txId: text("tx_id"),
+    reason: text("reason"),
+  },
+  (t) => [
+    index("audit_log_entity_idx").on(t.entity, t.recordId, t.id),
+    index("audit_log_user_idx").on(t.userId, t.at),
+    index("audit_log_at_idx").on(t.at),
+    check("audit_log_op_check", sql`${t.op} in (${inList(AUDIT_OPS)})`),
+  ],
+);
+
+/**
+ * Quién opera en la transacción en curso. Una sola fila (id = 1): DrizzleUnitOfWork la
+ * escribe como primera sentencia y la borra antes del commit. Es segura porque Turso
+ * serializa las transacciones de escritura (BEGIN IMMEDIATE).
+ */
+export const auditContext = sqliteTable(
+  "audit_context",
+  {
+    id: integer("id").primaryKey(),
+    userId: integer("user_id"),
+    userName: text("user_name"),
+    role: text("role"),
+    ip: text("ip"),
+    origin: text("origin").notNull(),
+    txId: text("tx_id").notNull(),
+    reason: text("reason"),
+    /** Milisegundos UTC según el reloj de la base. Los triggers ignoran un contexto de más de 10 s. */
+    setAt: integer("set_at").notNull(),
+  },
+  (t) => [check("audit_context_single_row", sql`${t.id} = 1`)],
+);
+
 // Relaciones para consultas con `db.query.*`.
 export const categoriesRelations = relations(categories, ({ many }) => ({
   products: many(products),
