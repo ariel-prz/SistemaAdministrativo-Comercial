@@ -105,3 +105,9 @@ export const auditQuerySchema = z.object({
   beforeId: id.optional(),
   limit: z.coerce.number().int().min(1).max(500).optional(),
 });
+
+/** Apertura de caja: sin monto se usa el fondo por defecto ($100). */
+export const openCashSchema = z.object({ openingFloatCents: cents.optional() }).strict();
+export const closeCashSchema = z
+  .object({ countedCashCents: cents, note: z.string().trim().max(500).optional() })
+  .strict();

@@ -6,7 +6,12 @@
  *
  * Si agregas columnas a una tabla auditada, no edites 0002: crea una migración nueva
  * con `drizzle-kit generate --custom` que haga DROP TRIGGER + CREATE TRIGGER, usando
- * la salida de `auditTriggersFor(tabla)`.
+ * la salida de `auditTriggersFor(tabla)`. Para eso está el modo --recreate:
+ *
+ *   npx tsx scripts/gen-audit-triggers.ts --recreate sales,cash_sessions
+ *
+ * imprime DROP TRIGGER IF EXISTS + CREATE TRIGGER de esas tablas (pégalo en la migración).
+ * OJO: el modo por defecto reescribe 0002 con el esquema ACTUAL; no lo uses sobre una base ya migrada.
  */
 import { writeFileSync } from "node:fs";
 import { getTableConfig, type SQLiteTable } from "drizzle-orm/sqlite-core";
@@ -23,6 +28,12 @@ const AUDITED: { table: SQLiteTable; recordId: (row: "NEW" | "OLD") => string }[
   { table: s.recipes, recordId: (r) => `${r}."product_id" || ':' || ${r}."supply_id"` },
   { table: s.customers, recordId: (r) => `${r}."id"` },
   { table: s.categories, recordId: (r) => `${r}."id"` },
+];
+
+/** Auditadas en migraciones posteriores a 0002 (no entran en 0002). */
+const AUDITED_LATER: typeof AUDITED = [
+  // 0004_cash_sessions
+  { table: s.cashSessions, recordId: (r) => `${r}."id"` },
 ];
 
 /** Columnas que nunca entran al rastro. */
@@ -90,7 +101,19 @@ BEGIN
 END;`,
 ];
 
-if (process.argv[1]?.endsWith("gen-audit-triggers.ts")) {
+/** DROP + CREATE de los triggers de una tabla, para migraciones que cambian sus columnas. */
+export function recreateAuditTriggers(tableName: string): string[] {
+  const entry = [...AUDITED, ...AUDITED_LATER].find((e) => getTableConfig(e.table).name === tableName);
+  if (!entry) throw new Error(`La tabla ${tableName} no está en la lista de auditadas`);
+  const drops = ["insert", "update", "delete"].map((op) => `DROP TRIGGER IF EXISTS \`${tableName}_audit_${op}\`;`);
+  return [...drops, ...auditTriggersFor(entry)];
+}
+
+const recreateAt = process.argv.indexOf("--recreate");
+if (process.argv[1]?.endsWith("gen-audit-triggers.ts") && recreateAt > 0) {
+  const tables = (process.argv[recreateAt + 1] ?? "").split(",").filter(Boolean);
+  console.log(tables.flatMap(recreateAuditTriggers).join("\n--> statement-breakpoint\n"));
+} else if (process.argv[1]?.endsWith("gen-audit-triggers.ts")) {
   const header = `-- Generado por scripts/gen-audit-triggers.ts. Modo tolerante: si falta el contexto,
 -- la fila se guarda igual con origin = 'sin_contexto' (nunca bloquea una venta).
 `;

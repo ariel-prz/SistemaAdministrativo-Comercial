@@ -10,6 +10,7 @@ import { requestScope } from "./RequestScope";
 import { AuthService } from "./services/AuthService";
 import {
   AuditService,
+  CashSessionService,
   CatalogService,
   DashboardService,
   InventoryService,
@@ -38,6 +39,7 @@ export function buildContainer(database: Db) {
     promotions: new PromotionService(repos),
     productPages: new ProductPageService(repos),
     audit: new AuditService(repos),
+    cash: new CashSessionService(repos, uow),
   };
 }
 

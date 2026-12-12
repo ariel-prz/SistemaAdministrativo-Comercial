@@ -13,3 +13,14 @@ export { Customer, FINAL_CONSUMER_ID } from "./Customer";
 export { LocalCalendar, type DayRange } from "./LocalCalendar";
 export { Invoice, type InvoiceProps, type VoidCommand } from "./Invoice";
 export * from "./payments";
+export {
+  CashSession,
+  CashSessionAlreadyOpenError,
+  CashRegisterClosedError,
+  DEFAULT_OPENING_FLOAT_CENTS,
+  type CashSessionProps,
+  type CashSessionStatus,
+  type CashSessionTotals,
+  type CashSessionCount,
+  type CashSessionClosing,
+} from "./CashSession";

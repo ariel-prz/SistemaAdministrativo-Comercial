@@ -88,6 +88,8 @@ export async function setupWorld(): Promise<World> {
   const product = await app.catalog.create({ categoryId: cat.id, name: "Cono simple", priceCents: 150 });
   const hidden = await app.catalog.create({ categoryId: cat.id, name: "Sabor secreto", priceCents: 999, active: false });
   await app.catalog.setRecipe(product.id, [{ supplyId: supply.id, qty: 100 }]);
+  // Sin caja abierta no se vende: las pruebas arrancan con un turno abierto.
+  await app.cash.open({ userId: admin.id });
 
   const asUser = (u: typeof admin) => ({ id: u.id, name: u.name, role: u.role, email: u.email });
   world = {

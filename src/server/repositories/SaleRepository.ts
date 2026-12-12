@@ -6,6 +6,8 @@ import { DrizzleRepository } from "./DrizzleRepository";
 export type NewSale = {
   userId: number;
   customerId: number;
+  /** Turno de caja abierto en que se cobra. */
+  cashSessionId: number;
   totals: SaleTotals;
   lines: CartLine[];
 };
@@ -20,12 +22,13 @@ export interface SaleRepository {
 }
 
 export class DrizzleSaleRepository extends DrizzleRepository implements SaleRepository {
-  async create({ userId, customerId, totals, lines }: NewSale) {
+  async create({ userId, customerId, cashSessionId, totals, lines }: NewSale) {
     const [row] = await this.db
       .insert(sales)
       .values({
         userId,
         customerId,
+        cashSessionId,
         subtotalCents: totals.subtotal.cents,
         discountCents: totals.discount.cents,
         ivaBps: totals.ivaRate.bps,

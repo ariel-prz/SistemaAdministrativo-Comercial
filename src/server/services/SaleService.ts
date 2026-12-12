@@ -1,5 +1,6 @@
 import {
   Cart,
+  CashRegisterClosedError,
   Customer,
   InsufficientStockError,
   Money,
@@ -36,6 +37,7 @@ export type CheckoutReceipt = {
  * Venta atómica (POST /api/checkout).
  * 1. Recalcula todo con precios de la base. 2. Verifica stock sin cobrar.
  * 3. Simula el pago; si se rechaza, guarda el intento y no hay venta.
+ * 0. Exige caja abierta: sin turno no se vende (se revisa otra vez dentro de la transacción).
  * 4. Si se aprueba, UNA transacción escribe venta, líneas, pago, stock, movimientos y factura.
  */
 export class SaleService {
@@ -53,6 +55,7 @@ export class SaleService {
   }
 
   async checkout(cmd: CheckoutCommand): Promise<CheckoutReceipt> {
+    if (!(await this.repos.cashSessions.findOpen())) throw new CashRegisterClosedError();
     const { cart, totals } = await this.quote(cmd.items, cmd.discountCents);
     const customer = cmd.customer
       ? new Customer(null, cmd.customer.idNumber, cmd.customer.name, cmd.customer.email ?? null)
@@ -69,9 +72,12 @@ export class SaleService {
     }
 
     return this.uow.run(async (tx) => {
+      // Guarda real: si cerraron la caja entre la lectura y el cobro, se deshace todo.
+      const session = await tx.cashSessions.findOpen();
+      if (!session) throw new CashRegisterClosedError();
       const customerId = await tx.customers.upsert(customer);
       const lines = cart.items();
-      const saleId = await tx.sales.create({ userId: cmd.userId, customerId, totals, lines });
+      const saleId = await tx.sales.create({ userId: cmd.userId, customerId, cashSessionId: session.id, totals, lines });
 
       // Descuento con guarda: si otro cajero vendió el último insumo, se deshace todo.
       const shortages: StockShortage[] = [];

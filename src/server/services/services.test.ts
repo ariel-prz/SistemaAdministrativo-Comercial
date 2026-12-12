@@ -11,7 +11,7 @@ import { drizzle } from "drizzle-orm/libsql";
 import { migrate } from "drizzle-orm/libsql/migrator";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import * as s from "@/db/schema";
-import { InsufficientStockError, PaymentRejectedError, ConflictError } from "@/domain";
+import { CashRegisterClosedError, CashSessionAlreadyOpenError, ConflictError, InsufficientStockError, PaymentRejectedError } from "@/domain";
 import type { Container } from "../container";
 import { DrizzleUnitOfWork, type UnitOfWork } from "../repositories";
 import { SaleService } from "./SaleService";
@@ -43,6 +43,7 @@ beforeAll(async () => {
   const p2 = await app.catalog.create({ categoryId: cat.id, name: "Cono doble", priceCents: 250 });
   await app.catalog.setRecipe(p1.id, [{ supplyId: mora.id, qty: 100 }, { supplyId: cono.id, qty: 1 }]);
   await app.catalog.setRecipe(p2.id, [{ supplyId: mora.id, qty: 200 }, { supplyId: cono.id, qty: 1 }]);
+  await app.cash.open({ userId: u.id });
   Object.assign(ids, { user: u.id, cono: p1.id, copa: p2.id, mora: mora.id, cono_supply: cono.id });
 });
 
@@ -234,5 +235,76 @@ describe("ProductPageService (páginas públicas de producto)", () => {
     await expect(app.catalog.removeMedia(ids.cono, foto.id)).rejects.toThrow(/no existe/);
     await app.catalog.removeMedia(ids.copa, foto.id);
     expect((await app.catalog.listMedia(ids.copa)).map((m) => m.id)).toEqual([video.id]);
+  });
+});
+
+describe("CashSessionService (apertura y cierre de caja)", () => {
+  it("arqueo: fondo + efectivo − vueltos; tarjeta y transferencia aparte; anuladas fuera; cierre congelado", async () => {
+    // Cierra el turno que abrió beforeAll, contando justo lo esperado.
+    const prev = (await app.cash.current())!;
+    const closedPrev = await app.cash.close({ userId: ids.user, countedCashCents: prev.summary.expectedCash.cents });
+    expect(closedPrev.frozen?.differenceCents).toBe(0);
+    expect(await app.cash.current()).toBeNull();
+
+    // Sin caja abierta no se vende y no se registra ningún intento de pago.
+    const attemptsBefore = (await db.select().from(s.paymentAttempts)).length;
+    const closedErr = await app.sales
+      .checkout({ userId: ids.user, items: [{ productId: ids.cono, qty: 1 }], payment: { method: "efectivo", tenderedCents: 500 } })
+      .catch((e) => e);
+    expect(closedErr).toBeInstanceOf(CashRegisterClosedError);
+    expect(closedErr.status).toBe(409);
+    expect((await db.select().from(s.paymentAttempts)).length).toBe(attemptsBefore);
+
+    // Cerrar sin turno abierto: 409.
+    await expect(app.cash.close({ userId: ids.user, countedCashCents: 0 })).rejects.toBeInstanceOf(CashRegisterClosedError);
+
+    // Abre con $50 en vez de los $100 por defecto; no se puede abrir otra.
+    const opened = await app.cash.open({ userId: ids.user, openingFloatCents: 5_000 });
+    expect(opened.openingFloat.cents).toBe(5_000);
+    await expect(app.cash.open({ userId: ids.user })).rejects.toBeInstanceOf(CashSessionAlreadyOpenError);
+
+    const sell = (payment: Parameters<typeof app.sales.checkout>[0]["payment"]) =>
+      app.sales.checkout({ userId: ids.user, items: [{ productId: ids.cono, qty: 1 }], payment });
+    await sell({ method: "efectivo", tenderedCents: 1_000 }); // 1,50; vuelto 8,50
+    await sell({ method: "efectivo", tenderedCents: 150 }); // exacto
+    await sell({ method: "tarjeta", cardLast4: "4242" });
+    await sell({ method: "transferencia", reference: "123456" });
+    const voided = await sell({ method: "efectivo", tenderedCents: 200 });
+    await app.invoices.void(voided.invoice.id, "Prueba de arqueo", ids.user);
+
+    const live = (await app.cash.current())!;
+    expect(live.session.id).toBe(opened.id);
+    expect(live.summary.salesCount).toBe(4);
+    expect(live.summary.cashTendered.cents).toBe(1_150);
+    expect(live.summary.changeGiven.cents).toBe(850);
+    expect(live.summary.cashNet.cents).toBe(300);
+    expect(live.summary.card.cents).toBe(150);
+    expect(live.summary.transfer.cents).toBe(150);
+    expect(live.summary.expectedCash.cents).toBe(5_300);
+
+    // Faltan 0,25 en el conteo.
+    const closed = await app.cash.close({ userId: ids.user, countedCashCents: 5_275, note: "  Faltó una moneda  " });
+    expect(closed.status).toBe("cerrada");
+    expect(closed.note).toBe("Faltó una moneda");
+    expect(closed.frozen).toMatchObject({ salesCount: 4, differenceCents: -25 });
+    expect(closed.frozen?.expectedCash.cents).toBe(5_300);
+    expect(closed.frozen?.counted.cents).toBe(5_275);
+
+    // La base no deja editar ni borrar un turno cerrado.
+    await expect(db.update(s.cashSessions).set({ countedCashCents: 5_300 }).where(eq(s.cashSessions.id, closed.id))).rejects.toThrow();
+    await expect(db.delete(s.cashSessions).where(eq(s.cashSessions.id, closed.id))).rejects.toThrow();
+
+    // Cada venta queda ligada a su turno y el historial trae ambos turnos.
+    const linked = await db.select().from(s.sales).where(eq(s.sales.cashSessionId, closed.id));
+    expect(linked).toHaveLength(5);
+    const history = await app.cash.listRecent();
+    expect(history.map((h) => h.id).slice(0, 2)).toEqual([closed.id, closedPrev.id]);
+  });
+
+  it("la base impide dos turnos abiertos a la vez (índice único parcial)", async () => {
+    await app.cash.open({ userId: ids.user });
+    await expect(
+      db.insert(s.cashSessions).values({ openedBy: ids.user, openedAt: new Date(), openingFloatCents: 0 }),
+    ).rejects.toThrow();
   });
 });

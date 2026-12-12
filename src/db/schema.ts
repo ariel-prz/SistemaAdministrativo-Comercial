@@ -16,6 +16,7 @@ import {
   primaryKey,
   sqliteTable,
   text,
+  type AnySQLiteColumn,
   uniqueIndex,
 } from "drizzle-orm/sqlite-core";
 
@@ -27,6 +28,7 @@ export const SALE_STATUSES = ["pagada", "anulada"] as const;
 export const PAYMENT_METHODS = ["efectivo", "tarjeta", "transferencia"] as const;
 export const PAYMENT_STATUSES = ["aprobado", "rechazado"] as const;
 export const MEDIA_KINDS = ["imagen", "video"] as const;
+export const CASH_SESSION_STATUSES = ["abierta", "cerrada"] as const;
 
 export type Role = (typeof ROLES)[number];
 export type CategoryKind = (typeof CATEGORY_KINDS)[number];
@@ -36,6 +38,7 @@ export type SaleStatus = (typeof SALE_STATUSES)[number];
 export type PaymentMethod = (typeof PAYMENT_METHODS)[number];
 export type PaymentStatus = (typeof PAYMENT_STATUSES)[number];
 export type MediaKind = (typeof MEDIA_KINDS)[number];
+export type CashSessionStatus = (typeof CASH_SESSION_STATUSES)[number];
 
 const inList = (values: readonly string[]) =>
   sql.raw(values.map((v) => `'${v}'`).join(", "));
@@ -196,6 +199,8 @@ export const sales = sqliteTable(
     customerId: integer("customer_id")
       .notNull()
       .references(() => customers.id),
+    /** Turno de caja en que se cobró. Nulo solo en ventas anteriores al módulo de caja. */
+    cashSessionId: integer("cash_session_id").references((): AnySQLiteColumn => cashSessions.id),
     status: text("status", { enum: SALE_STATUSES }).notNull().default("pagada"),
     /** Base imponible (sin IVA). subtotal + iva = total. */
     subtotalCents: integer("subtotal_cents").notNull(),
@@ -208,6 +213,7 @@ export const sales = sqliteTable(
   (t) => [
     index("sales_created_idx").on(t.createdAt),
     index("sales_status_created_idx").on(t.status, t.createdAt),
+    index("sales_cash_session_idx").on(t.cashSessionId),
     check("sales_status_check", sql`${t.status} in (${inList(SALE_STATUSES)})`),
     check(
       "sales_amounts_check",
@@ -347,6 +353,47 @@ export const promotions = sqliteTable(
     endsAt: integer("ends_at", { mode: "timestamp_ms" }),
   },
   (t) => [index("promotions_active_idx").on(t.active)],
+);
+
+/**
+ * Turnos de caja. Una sola caja para la tienda y como máximo un turno abierto
+ * (índice único parcial). Al cerrar se congelan los totales calculados y lo contado.
+ */
+export const cashSessions = sqliteTable(
+  "cash_sessions",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    status: text("status", { enum: CASH_SESSION_STATUSES }).notNull().default("abierta"),
+    openedBy: integer("opened_by")
+      .notNull()
+      .references(() => users.id),
+    openedAt: integer("opened_at", { mode: "timestamp_ms" }).notNull(),
+    /** Fondo para vueltos con que arranca la caja. */
+    openingFloatCents: integer("opening_float_cents").notNull(),
+    closedBy: integer("closed_by").references(() => users.id),
+    closedAt: integer("closed_at", { mode: "timestamp_ms" }),
+    salesCount: integer("sales_count"),
+    /** Efectivo neto de ventas (recibido − vueltos). */
+    cashSalesCents: integer("cash_sales_cents"),
+    cardSalesCents: integer("card_sales_cents"),
+    transferSalesCents: integer("transfer_sales_cents"),
+    /** fondo + efectivo neto de ventas. */
+    expectedCashCents: integer("expected_cash_cents"),
+    countedCashCents: integer("counted_cash_cents"),
+    /** contado − esperado: positivo = sobrante, negativo = faltante. */
+    differenceCents: integer("difference_cents"),
+    note: text("note"),
+  },
+  (t) => [
+    uniqueIndex("cash_sessions_one_open").on(t.status).where(sql`${t.status} = 'abierta'`),
+    index("cash_sessions_opened_idx").on(t.openedAt),
+    check("cash_sessions_status_check", sql`${t.status} in (${inList(CASH_SESSION_STATUSES)})`),
+    check("cash_sessions_float_check", sql`${t.openingFloatCents} >= 0`),
+    check(
+      "cash_sessions_closed_check",
+      sql`(${t.status} = 'abierta' and ${t.closedAt} is null) or (${t.status} = 'cerrada' and ${t.closedAt} is not null and ${t.countedCashCents} >= 0 and ${t.differenceCents} = ${t.countedCashCents} - ${t.expectedCashCents})`,
+    ),
+  ],
 );
 
 export const AUDIT_OPS = ["INSERT", "UPDATE", "DELETE"] as const;

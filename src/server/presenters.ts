@@ -1,7 +1,7 @@
 /**
  * Convierte objetos de dominio en JSON para la API. Todo importe viaja en centavos (*Cents).
  */
-import type { CartLine, PaymentResult, SaleTotals } from "@/domain";
+import type { CartLine, CashSession, PaymentResult, SaleTotals } from "@/domain";
 import type { CheckoutReceipt } from "./services";
 
 export function totalsDTO(t: SaleTotals) {
@@ -45,5 +45,46 @@ export function receiptDTO(r: CheckoutReceipt) {
     lines: linesDTO(r.lines),
     totals: totalsDTO(r.totals),
     payment: paymentDTO(r.payment),
+  };
+}
+
+/** Turno de caja para la API. `summary` va en vivo si está abierta. */
+export function cashSessionDTO(s: CashSession, summary?: ReturnType<CashSession["summarize"]>) {
+  const f = s.frozen;
+  return {
+    id: s.id,
+    status: s.status,
+    openedBy: s.openedBy,
+    openedByName: s.openedByName,
+    openedAt: s.openedAt.toISOString(),
+    openingFloatCents: s.openingFloat.cents,
+    closedBy: s.closedBy,
+    closedByName: s.closedByName,
+    closedAt: s.closedAt?.toISOString() ?? null,
+    note: s.note,
+    summary: summary
+      ? {
+          salesCount: summary.salesCount,
+          cashTenderedCents: summary.cashTendered.cents,
+          changeGivenCents: summary.changeGiven.cents,
+          cashNetCents: summary.cashNet.cents,
+          cardCents: summary.card.cents,
+          transferCents: summary.transfer.cents,
+          totalSalesCents: summary.totalSales.cents,
+          expectedCashCents: summary.expectedCash.cents,
+        }
+      : null,
+    closing: f
+      ? {
+          salesCount: f.salesCount,
+          cashNetCents: f.cashNet.cents,
+          cardCents: f.card.cents,
+          transferCents: f.transfer.cents,
+          totalSalesCents: f.cashNet.cents + f.card.cents + f.transfer.cents,
+          expectedCashCents: f.expectedCash.cents,
+          countedCashCents: f.counted.cents,
+          differenceCents: f.differenceCents,
+        }
+      : null,
   };
 }
