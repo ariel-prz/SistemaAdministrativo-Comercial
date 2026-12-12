@@ -130,3 +130,34 @@
 @media (prefers-reduced-motion: reduce) {
   .recipe-layer { animation: none !important; }
 }
+
+/* Inicio, "Promociones": el producto se desarma en sus ingredientes mientras se hace scroll.
+   Estado por defecto = desarmado (sin soporte o con movimiento reducido se ve así, quieto). */
+@keyframes explode-in {
+  from { transform: translateY(var(--assembled, 0px)); }
+  to { transform: none; }
+}
+@keyframes label-in {
+  0%, 45% { opacity: 0; }
+  100% { opacity: 1; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: view()) {
+    /* Pista alta con el panel fijo dentro: el scroll de la pista mueve las piezas. */
+    .explode-track { height: 190svh; view-timeline-name: --explode; }
+    .explode-stage { position: sticky; top: 7.5rem; height: calc(100svh - 8.5rem); }
+    .explode-piece {
+      animation: explode-in linear both;
+      animation-timeline: --explode;
+      animation-range: contain 5% contain 75%;
+    }
+    .explode-label {
+      animation: label-in linear both;
+      animation-timeline: --explode;
+      animation-range: contain 5% contain 80%;
+    }
+    @media (min-width: 768px) {
+      .explode-stage { top: 5.5rem; height: calc(100svh - 6.5rem); }
+    }
+  }
+}
