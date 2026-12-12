@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
-import { requireRole } from "@/server/auth";
+import { NotFoundError } from "@/domain";
+import { getCurrentUser, requireRole } from "@/server/auth";
 import { getContainer } from "@/server/container";
 import { api, readJson } from "@/server/http";
 import { idParam, productPatchSchema } from "@/server/services/schemas";
@@ -8,7 +9,10 @@ type Ctx = { params: Promise<{ id: string }> };
 
 export const GET = api<Ctx>(async (_req, { params }) => {
   const id = idParam.parse((await params).id);
-  return NextResponse.json({ product: await getContainer().catalog.get(id) });
+  const product = await getContainer().catalog.get(id);
+  // Un producto desactivado no existe para el público ni para el POS.
+  if (!product.active && (await getCurrentUser())?.role !== "admin") throw new NotFoundError("Producto", id);
+  return NextResponse.json({ product });
 });
 
 /** Editar o desactivar ({ active: false }). Los productos nunca se borran. */

@@ -25,9 +25,31 @@ function isStatusError(err: unknown): err is Error & { status: number; code: str
 
 type Handler<C> = (req: Request, ctx: C) => Promise<Response>;
 
+const SAFE_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
+
+/**
+ * Defensa CSRF además de SameSite=Lax: un método que escribe y trae Origin
+ * de otro sitio se rechaza. Sin Origin (curl, pruebas) se deja pasar.
+ */
+export function isCrossSiteWrite(req: Request): boolean {
+  if (SAFE_METHODS.has(req.method)) return false;
+  if (req.headers.get("sec-fetch-site") === "cross-site") return true;
+  const origin = req.headers.get("origin");
+  if (!origin) return false;
+  let originHost: string;
+  try {
+    originHost = new URL(origin).host;
+  } catch {
+    return true; // "null" u Origin mal formado
+  }
+  const host = req.headers.get("x-forwarded-host") ?? req.headers.get("host") ?? new URL(req.url).host;
+  return originHost !== host;
+}
+
 /** Envuelve un route handler: traduce errores conocidos a JSON y oculta los demás. */
 export function api<C = unknown>(handler: Handler<C>): Handler<C> {
   return async (req, ctx) => {
+    if (isCrossSiteWrite(req)) return jsonError(403, "Origen no permitido", "bad_origin");
     try {
       return await handler(req, ctx);
     } catch (err) {
