@@ -15,7 +15,7 @@ vi.mock("next/headers", async () => (await import("../harness")).nextHeadersMock
 vi.mock("@/server/container", async () => (await import("../harness")).containerMock);
 
 type Access = "public" | "auth" | "staff" | "admin";
-type Case = { route: string; method: string; access: Access; body?: () => unknown; id?: () => number };
+type Case = { route: string; method: string; access: Access; query?: string; body?: () => unknown; id?: () => number };
 
 const ids = () => getWorld().ids;
 
@@ -51,6 +51,12 @@ const CASES: Case[] = [
   { route: "invoices/[id]", method: "GET", access: "staff", id: () => 999_999 },
   { route: "invoices/[id]/void", method: "POST", access: "admin", id: () => 999_999, body: () => ({ reason: "Prueba de anulación" }) },
   { route: "upload", method: "POST", access: "admin" },
+  // Promociones (PR 5). Mientras la ruta no exista en esta rama, sus casos se saltan.
+  { route: "promotions", method: "GET", access: "public" },
+  { route: "promotions", method: "GET", access: "admin", query: "?all=1" },
+  { route: "promotions", method: "POST", access: "admin" },
+  { route: "promotions/[id]", method: "PATCH", access: "admin", id: () => 999_999, body: () => ({ title: "X" }) },
+  { route: "promotions/[id]", method: "DELETE", access: "admin", id: () => 999_999 },
 ];
 
 const API_DIR = join(process.cwd(), "src", "app", "api");
@@ -68,11 +74,13 @@ const routeName = (file: string) => relative(API_DIR, file).split(sep).slice(0, 
 
 type RouteModule = Record<string, (r: Request, x: unknown) => Promise<Response>>;
 const ROUTES = import.meta.glob<RouteModule>("../../app/api/**/route.ts");
+const exists = (c: Case) => `../../app/api/${c.route}/route.ts` in ROUTES;
 
 async function call(c: Case) {
   const mod = await ROUTES[`../../app/api/${c.route}/route.ts`]();
-  const path = `/api/${c.route.replace("[id]", String(c.id?.() ?? ""))}`;
-  const request = c.route === "upload" ? req(c.method, path, "x", { "content-type": "text/plain" }) : req(c.method, path, c.method === "GET" ? undefined : (c.body?.() ?? {}));
+  const path = `/api/${c.route.replace("[id]", String(c.id?.() ?? ""))}${c.query ?? ""}`;
+  const noBody = c.method === "GET" || c.method === "DELETE";
+  const request = c.route === "upload" ? req(c.method, path, "x", { "content-type": "text/plain" }) : req(c.method, path, noBody ? undefined : (c.body?.() ?? {}));
   return mod[c.method](request, c.id ? ctx(c.id()) : undefined);
 }
 
@@ -100,7 +108,7 @@ describe("cobertura de la matriz", () => {
   });
 });
 
-describe.each(CASES.filter((c) => c.access !== "public"))("$method /api/$route ($access)", (c) => {
+describe.each(CASES.filter((c) => c.access !== "public" && exists(c)).map((c) => ({ ...c, query: c.query ?? "" })))("$method /api/$route$query ($access)", (c) => {
   it("sin sesión responde 401", async () => {
     await actAs("anon");
     const res = await call(c);
