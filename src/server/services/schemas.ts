@@ -78,4 +78,5 @@ export const businessSchema = z.object({
 });
 export const ivaSchema = z.object({ ivaBps: z.number().int().min(0).max(10_000) });
 export const categoryKindSchema = z.enum(CATEGORY_KINDS);
+export const categoryInputSchema = z.object({ name: z.string().trim().min(1).max(40), kind: categoryKindSchema });
 export const idParam = id;

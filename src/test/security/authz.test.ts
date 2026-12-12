@@ -25,6 +25,7 @@ const CASES: Case[] = [
   { route: "auth/logout", method: "POST", access: "public" },
   { route: "auth/me", method: "GET", access: "auth" },
   { route: "categories", method: "GET", access: "public" },
+  { route: "categories", method: "POST", access: "admin", body: () => ({ name: `Cat ${Math.random()}`, kind: "copa" }) },
   { route: "products", method: "GET", access: "public" },
   { route: "products", method: "POST", access: "admin", body: () => ({ categoryId: ids().category, name: "Nuevo", priceCents: 100 }) },
   { route: "products/[id]", method: "GET", access: "public", id: () => ids().product },
