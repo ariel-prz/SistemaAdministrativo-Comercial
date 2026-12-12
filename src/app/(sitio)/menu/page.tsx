@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
-import { ProductCard } from "@/components/site/ProductCard";
+import { ProductCard, toPublicProduct } from "@/components/site/ProductCard";
+import { Slug } from "@/domain";
 import { getContainer } from "@/server/container";
 
 export const dynamic = "force-dynamic";
@@ -11,6 +12,7 @@ export const metadata: Metadata = {
 export default async function MenuPage() {
   const { catalog } = getContainer();
   const [categories, products] = await Promise.all([catalog.listCategories(), catalog.listActive()]);
+  const slugs = Slug.assign(products);
   const groups = categories
     .map((c) => ({ ...c, items: products.filter((p) => p.categoryId === c.id) }))
     .filter((g) => g.items.length > 0);
@@ -42,7 +44,7 @@ export default async function MenuPage() {
           <ul className="mt-4 grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
             {g.items.map((p) => (
               <li key={p.id}>
-                <ProductCard p={{ id: p.id, name: p.name, description: p.description, priceCents: p.price.cents, imageUrl: p.imageUrl, layerColor: p.layerColor }} />
+                <ProductCard p={toPublicProduct(p, slugs.get(p.id))} />
               </li>
             ))}
           </ul>
