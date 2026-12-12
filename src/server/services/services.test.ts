@@ -159,3 +159,30 @@ describe("DashboardService", () => {
     expect(d.topProducts[0].name).toBe("Cono simple");
   });
 });
+
+describe("PromotionService", () => {
+  it("el público ve solo activas y vigentes; valida que la vigencia no termine antes de empezar", async () => {
+    const day = 86_400_000;
+    const now = Date.now();
+    const vigente = await app.promotions.create({ title: "Vigente", startsAt: new Date(now - day), endsAt: new Date(now + day) });
+    await app.promotions.create({ title: "Vencida", startsAt: new Date(now - 3 * day), endsAt: new Date(now - day) });
+    await app.promotions.create({ title: "Programada", startsAt: new Date(now + day) });
+    await app.promotions.create({ title: "Pausada", active: false });
+    await app.promotions.create({ title: "Sin fechas" });
+
+    const titles = (await app.promotions.listCurrent()).map((p) => p.title).sort();
+    expect(titles).toEqual(["Sin fechas", "Vigente"]);
+    expect((await app.promotions.listAll()).length).toBe(5);
+
+    await expect(
+      app.promotions.create({ title: "Mal", startsAt: new Date(now), endsAt: new Date(now - day) }),
+    ).rejects.toMatchObject({ status: 400 });
+    // La combinación con lo guardado también se valida al editar.
+    await expect(app.promotions.update(vigente.id, { endsAt: new Date(now - 2 * day) })).rejects.toMatchObject({ status: 400 });
+
+    const paused = await app.promotions.update(vigente.id, { active: false });
+    expect(paused.status(new Date())).toBe("pausada");
+    await app.promotions.remove(vigente.id);
+    await expect(app.promotions.get(vigente.id)).rejects.toMatchObject({ status: 404 });
+  });
+});

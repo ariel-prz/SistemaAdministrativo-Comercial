@@ -5,6 +5,7 @@ export { IvaRate } from "./IvaRate";
 export { Product, type ProductProps } from "./Product";
 export { Recipe, type Ingredient } from "./Recipe";
 export { Supply, type SupplyProps } from "./Supply";
+export { Promotion, type PromotionProps } from "./Promotion";
 export { Cart, MAX_QTY_PER_LINE, type CartLine, type SaleTotals } from "./Cart";
 export { Customer, FINAL_CONSUMER_ID } from "./Customer";
 export { LocalCalendar, type DayRange } from "./LocalCalendar";
