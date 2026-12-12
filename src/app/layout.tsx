@@ -9,7 +9,7 @@ const display = Fraunces({ variable: "--font-display-face", subsets: ["latin"], 
 
 export const metadata: Metadata = {
   title: { default: "La Rosinelda · Heladería, frutería y cafetería", template: "%s · La Rosinelda" },
-  description: "Helados de paila 100 % naturales en Ibarra desde 1988.",
+  description: "Helados y fruta natural, hechos a mano en Ibarra desde 1988. Heladería, cafetería y frutería en Bartolomé García y Teodoro Gómez.",
 };
 
 export const viewport: Viewport = { themeColor: "#e81f76" };
