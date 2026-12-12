@@ -15,13 +15,25 @@ Proyecto para VibeThon 2026. Una sola app web responsive para La Rosinelda (hela
 | 5 | Inventario con recetas (descuento automático por venta) | `/admin/inventario`, receta en cada producto | Admin; el cajero consulta |
 | 6 | Panel de gestión | `/admin` | Admin |
 | 7 | Roles admin y cajero | `/login`, `src/proxy.ts`, `requireRole` | Todos |
-| 8 | Sitio promocional | `/`, `/menu`, `/arma-tu-helado`; promociones en `/admin/promociones` | Público |
+| 8 | Sitio promocional | `/`, `/menu`, `/menu/[producto]`, `/arma-tu-helado`; promociones en `/admin/promociones` | Público |
 
 Extra: `/admin/ajustes` cambia el IVA (con vista previa del desglose) y los datos del local que salen en la factura.
 
 ### Micro-interacción del Vibe Pack: "Arma tu helado"
 
 En `/arma-tu-helado` el visitante elige cono o vaso, hasta tres sabores y sus toppings. Cada capa cae y rebota al agregarse, y el botón "Ver el timelapse" vuelve a armar el helado capa por capa con su paso actual ("Capa 3 de 6: Helado de mora"). Los colores salen de `products.layer_color`, así que un sabor nuevo del catálogo aparece solo. Respeta `prefers-reduced-motion`. No hace pedidos en línea: el precio es referencial y se cobra en caja.
+
+### Página de cada producto: `/menu/[producto]`
+
+Cada producto activo tiene su página (ej. `/menu/copa-rosinelda`; el slug sale del nombre). Muestra precio, un video corto o la foto, la receta del inventario como una copa SVG que se llena capa por capa al hacer scroll (solo CSS, sin JavaScript; los empaques como el vaso no se muestran), una galería y productos de la misma categoría. Lleva canónica, Open Graph y datos estructurados `Product` + `BreadcrumbList` (y `VideoObject` si hay video con póster). `sitemap.xml` y `robots.txt` las incluyen.
+
+Fotos y videos se agregan sin tocar código: **Catálogo → Página** en cada producto. El primer video sale arriba; lo demás va a la galería.
+
+**Video sin castigar la carga.** La página pinta primero la imagen fija (optimizada por `next/image`); el video no se descarga hasta que está cerca de la pantalla, se pausa fuera de ella, no arranca solo con `prefers-reduced-motion` y siempre tiene botón de pausa. Súbelo ya comprimido: el video de muestra pasó de 2,95 MB a 238 KB con
+
+```bash
+ffmpeg -i entrada.mp4 -an -vf scale=-2:720 -c:v libx264 -crf 28 -preset slow -pix_fmt yuv420p -movflags +faststart salida.mp4
+```
 
 Colores de marca usados: rosa `#E81F76` (primario), café `#6B3A14` (texto) y amarillo `#F5CE3E` (acento).
 
@@ -47,11 +59,12 @@ Colores de marca usados: rosa `#E81F76` (primario), café `#6B3A14` (texto) y am
 
 ## Base de datos
 
-14 tablas en `src/db/schema.ts`, migración en `drizzle/`: `settings`, `users`, `categories`, `products`, `supplies`, `recipes`, `stock_movements`, `customers`, `sales`, `sale_items`, `payment_attempts`, `invoices`, `counters`, `promotions`. Restricciones `CHECK` en la base impiden stock negativo, montos descuadrados y estados inválidos.
+15 tablas en `src/db/schema.ts`, migraciones en `drizzle/`: `settings`, `users`, `categories`, `products`, `product_media`, `supplies`, `recipes`, `stock_movements`, `customers`, `sales`, `sale_items`, `payment_attempts`, `invoices`, `counters`, `promotions`. Restricciones `CHECK` en la base impiden stock negativo, montos descuadrados y estados inválidos.
 
 ```mermaid
 erDiagram
   categories ||--o{ products : agrupa
+  products ||--o{ product_media : "se muestra con"
   products ||--o{ recipes : "se prepara con"
   supplies ||--o{ recipes : "se usa en"
   supplies ||--o{ stock_movements : registra
@@ -80,6 +93,14 @@ erDiagram
     text layer_color "Arma tu helado"
     bool active
     bool featured
+  }
+  product_media {
+    int id PK
+    int product_id FK
+    text kind "imagen | video"
+    text url "Vercel Blob"
+    text poster_url
+    int sort
   }
   supplies {
     int id PK
@@ -318,6 +339,20 @@ classDiagram
   class CatalogService {
     +listActive(), create(), update()
     +setRecipe(productId, items)
+    +listMedia(), addMedia(), removeMedia()
+  }
+  class ProductMedia {
+    +kind imagen|video
+    +url, posterUrl, alt, sort
+    +isVideo, thumbnailUrl
+  }
+  class Slug {
+    +from(text)$ string
+    +assign(items)$ Map
+  }
+  class ProductPageService {
+    +listWithSlugs()
+    +bySlug(slug) ProductPage
   }
   class DashboardService {
     +summary()
@@ -345,6 +380,10 @@ classDiagram
   CatalogService --> Repositories
   PromotionService --> Repositories
   PromotionService ..> Promotion
+  CatalogService ..> ProductMedia
+  ProductPageService --> Repositories
+  ProductPageService ..> Slug
+  ProductPageService ..> ProductMedia
   DashboardService --> Repositories
 ```
 
@@ -407,7 +446,7 @@ Para una base local sin Turso: `TURSO_DATABASE_URL=file:local.db`.
 3. Intenta abrir `/admin/catalogo` como cajero: te devuelve al POS. Inventario y facturas se ven sin botones de edición.
 4. Cierra sesión y entra como **admin**. En `/admin` el panel ya muestra la venta. En **Facturas** abre la factura, imprímela y anúlala con un motivo: el stock vuelve.
 5. En **Inventario** el historial del insumo muestra la venta y la anulación. Haz un ajuste negativo grande en "Café molido" y aparece la alerta de stock bajo, también en el panel.
-6. En **Catálogo** edita un precio o sube una foto, y cambia la receta. En **Promociones** crea una con fechas y mírala en la portada. En **Ajustes** cambia el IVA a 12 % y cotiza en el POS: el total no cambia, cambia el desglose.
+6. En **Catálogo** edita un precio o sube una foto, y cambia la receta. Toca **Página** para subir un video corto y ábrelo con **Ver página**: la copa se llena con la receta al hacer scroll. En **Promociones** crea una con fechas y mírala en la portada. En **Ajustes** cambia el IVA a 12 % y cotiza en el POS: el total no cambia, cambia el desglose.
 
 ## Pruebas automáticas
 
