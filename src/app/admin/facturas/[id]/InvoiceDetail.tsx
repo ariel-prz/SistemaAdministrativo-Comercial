@@ -167,7 +167,7 @@ export function InvoiceDetail({ id, canVoid }: { id: number; canVoid: boolean })
           </p>
           {voided && (
             <p className="mt-2 text-rojo-500">
-              Anulada el {inv.voidedAt && formatDateTime(inv.voidedAt)}. Motivo: {inv.voidReason}
+              Anulada el {inv.voidedAt && formatDateTime(inv.voidedAt)} · Motivo: {inv.voidReason}
             </p>
           )}
           <p className="mt-4 text-xs">Documento sin validez tributaria. Sistema de demostración.</p>

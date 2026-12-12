@@ -82,8 +82,8 @@ export function InvoiceList() {
         <div>
           <h1 className="text-3xl font-semibold">Facturas</h1>
           <p className="mt-1 text-cafe-500">
-            {rows ? `${paid.length} pagadas por ${formatUSD(totalPaid)}` : "Cargando…"}
-            {rows && visible.length !== paid.length && ` · ${visible.length - paid.length} anuladas`}
+            {rows ? `${plural(paid.length, "pagada", "pagadas")} por ${formatUSD(totalPaid)}` : "Cargando…"}
+            {rows && visible.length !== paid.length && ` · ${plural(visible.length - paid.length, "anulada", "anuladas")}`}
           </p>
         </div>
       </div>
@@ -168,3 +168,7 @@ export function InvoiceList() {
   );
 }
 
+
+function plural(n: number, one: string, many: string) {
+  return `${n} ${n === 1 ? one : many}`;
+}
