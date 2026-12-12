@@ -14,6 +14,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
   { href: "/admin/facturas", label: "Facturas", roles: ["admin", "cajero"], readOnlyFor: ["cajero"] },
   { href: "/admin/promociones", label: "Promociones", roles: ["admin"] },
   { href: "/admin/ajustes", label: "Ajustes", roles: ["admin"] },
+  { href: "/admin/auditoria", label: "Auditoría", roles: ["admin"] },
 ];
 
 /** Pantalla de inicio de cada rol después del login. */

@@ -20,6 +20,7 @@ async function main() {
   const { db, getLibsql } = await import("./client");
   const s = await import("./schema");
   const { count, eq } = await import("drizzle-orm");
+  const { writeAuditContext, clearAuditContext } = await import("../server/repositories/AuditContext");
 
   const [{ n: existingUsers }] = await db.select({ n: count() }).from(s.users);
   if (existingUsers > 0 && !reset) {
@@ -35,6 +36,8 @@ async function main() {
   ]);
 
   await db.transaction(async (tx) => {
+    // La auditoría registra esta carga como origen "seed", sin usuario.
+    await writeAuditContext(tx, { userId: null, userName: null, role: null, ip: null, origin: "seed" }, reset ? "db:seed --reset" : "db:seed");
     if (reset) {
       // Orden inverso a las claves foráneas.
       for (const table of [
@@ -244,6 +247,7 @@ async function main() {
     // Comprobación dentro de la transacción: el contador existe y empieza en 0.
     const [counter] = await tx.select().from(s.counters).where(eq(s.counters.name, "invoice"));
     if (counter?.value !== 0) throw new Error("Contador de facturas no inicializado");
+    await clearAuditContext(tx);
   });
 
   const summary = await Promise.all(

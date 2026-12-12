@@ -1,11 +1,14 @@
 import { IvaRate } from "@/domain";
-import type { Repositories } from "../repositories";
+import type { Repositories, UnitOfWork } from "../repositories";
 
 export type BusinessInput = { name: string; tagline: string; address: string; ruc: string };
 
 /** Ajustes del negocio: IVA configurable y datos del local para la factura. */
 export class SettingsService {
-  constructor(private readonly repos: Repositories) {}
+  constructor(
+    private readonly repos: Repositories,
+    private readonly uow: UnitOfWork,
+  ) {}
 
   getIvaRate(): Promise<IvaRate> {
     return this.repos.settings.getIvaRate();
@@ -13,7 +16,7 @@ export class SettingsService {
 
   async setIvaRate(bps: number): Promise<IvaRate> {
     const rate = IvaRate.fromBps(bps); // valida el rango
-    await this.repos.settings.set("iva_bps", String(rate.bps));
+    await this.uow.run((tx) => tx.settings.set("iva_bps", String(rate.bps)));
     return rate;
   }
 
@@ -25,9 +28,11 @@ export class SettingsService {
       address: "business_address",
       ruc: "business_ruc",
     };
-    for (const [field, key] of Object.entries(keys) as [keyof BusinessInput, string][]) {
-      await this.repos.settings.set(key, input[field]);
-    }
+    await this.uow.run(async (tx) => {
+      for (const [field, key] of Object.entries(keys) as [keyof BusinessInput, string][]) {
+        await tx.settings.set(key, input[field]);
+      }
+    });
     return this.getBusiness();
   }
 
