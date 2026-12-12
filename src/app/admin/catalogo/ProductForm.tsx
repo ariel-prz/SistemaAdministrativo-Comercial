@@ -8,6 +8,7 @@ import { Select } from "@/components/ui/Select";
 import { Switch } from "@/components/ui/Switch";
 import { Textarea } from "@/components/ui/Textarea";
 import { ApiError, apiFetch } from "@/lib/api-client";
+import { isSuspiciousPriceChange, priceChangeLabel } from "@/lib/price-check";
 import { formatUSD, MoneyError, parseToCents } from "@/server/money";
 import type { Category, Product, ProductInput } from "./types";
 
@@ -35,18 +36,26 @@ export function ProductForm({
   const [saving, setSaving] = useState(false);
 
   const kind = categories.find((c) => c.id === categoryId)?.kind;
+  const [confirmedPrice, setConfirmedPrice] = useState<number | null>(null);
   let priceCents: number | null = null;
+  let priceParseError = "Precio inválido. Ejemplo: 2,50";
   try {
     priceCents = price.trim() ? parseToCents(price) : null;
   } catch (e) {
     if (!(e instanceof MoneyError)) throw e;
+    if (e.message.startsWith("Usa máximo 2 decimales")) priceParseError = "Usa máximo 2 decimales. Ejemplo: 3,75";
   }
+  const bigJump = !!product && priceCents !== null && isSuspiciousPriceChange(product.priceCents, priceCents);
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     const local: Record<string, string> = {};
     if (!name.trim()) local.name = "Escribe el nombre";
-    if (priceCents === null) local.priceCents = "Precio inválido. Ejemplo: 2,50";
+    if (priceCents === null) local.priceCents = priceParseError;
+    else if (bigJump && confirmedPrice !== priceCents) {
+      local.priceCents = `Pasa de ${formatUSD(product!.priceCents)} a ${formatUSD(priceCents)} (${priceChangeLabel(product!.priceCents, priceCents)}). Si está bien, toca Guardar otra vez.`;
+      setConfirmedPrice(priceCents);
+    }
     setErrors(local);
     if (Object.keys(local).length) return;
 
