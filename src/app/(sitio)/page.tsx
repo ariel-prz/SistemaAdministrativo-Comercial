@@ -2,13 +2,16 @@ import Image from "next/image";
 import Link from "next/link";
 import { ProductCard, toPublicProduct } from "@/components/site/ProductCard";
 import { Slug } from "@/domain";
-import { PromoCard } from "@/components/site/PromoCard";
+import { PromoTeaser } from "@/components/site/PromoTeaser";
 import { buttonClass } from "@/components/ui/Button";
 import { BUSINESS } from "@/lib/business";
 import { getContainer } from "@/server/container";
 
 // Lee la base en cada visita: precios y promociones siempre al día.
 export const dynamic = "force-dynamic";
+
+/** Producto que se desarma en la sección "Promociones" del inicio. */
+const SHOWCASE_SLUG = "copa-rosinelda";
 
 const jsonLd = {
   "@context": "https://schema.org",
@@ -30,8 +33,14 @@ const jsonLd = {
 };
 
 export default async function Home() {
-  const { catalog, promotions } = getContainer();
-  const [featured, promos, active] = await Promise.all([catalog.listFeatured(), promotions.listCurrent(), catalog.listActive()]);
+  const { catalog, promotions, productPages } = getContainer();
+  const [featured, promos, active, showcase] = await Promise.all([
+    catalog.listFeatured(),
+    promotions.listCurrent(),
+    catalog.listActive(),
+    // El producto que se desarma en "Promociones". Si falla o no existe, la sección sale sin dibujo.
+    productPages.bySlug(SHOWCASE_SLUG).catch(() => null),
+  ]);
   // Los slugs se asignan sobre todo el menú activo, igual que en /menu y /menu/[slug].
   const slugs = Slug.assign(active);
 
@@ -61,22 +70,7 @@ export default async function Home() {
         </div>
       </section>
 
-      <section id="promociones" aria-labelledby="promos-title" className="mx-auto max-w-6xl scroll-mt-28 px-4 pt-14 sm:px-6">
-        <h2 id="promos-title" className="text-3xl font-semibold">Promociones de hoy</h2>
-        {promos.length === 0 ? (
-          <p className="mt-4 rounded-[var(--radius-card)] border border-dashed border-cafe-100 bg-white p-8 text-center text-cafe-500">
-            Hoy no hay promociones activas. Pásate igual: siempre hay fruta fresca.
-          </p>
-        ) : (
-          <ul className="mt-6 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-            {promos.map((p, i) => (
-              <li key={p.id}>
-                <PromoCard index={i} p={{ id: p.id, title: p.title, description: p.description, imageUrl: p.imageUrl, endsAt: p.endsAt?.toISOString() ?? null }} />
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
+      <PromoTeaser count={promos.length} productName={showcase?.product.name ?? null} ingredients={showcase?.ingredients.map((i) => i.name) ?? []} />
 
       {featured.length > 0 && (
         <section aria-labelledby="fav-title" className="mx-auto max-w-6xl px-4 pt-14 sm:px-6">

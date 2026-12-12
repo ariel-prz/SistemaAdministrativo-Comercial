@@ -8,7 +8,7 @@ import { Logo } from "@/components/ui/Logo";
 const LINKS = [
   { href: "/", label: "Inicio" },
   { href: "/menu", label: "Menú" },
-  { href: "/#promociones", label: "Promociones" },
+  { href: "/promociones", label: "Promociones" },
   { href: "/arma-tu-helado", label: "Arma tu helado" },
   { href: "/#visitanos", label: "Visítanos" },
 ];
