@@ -137,8 +137,11 @@
   from { transform: translateY(var(--assembled, 0px)); }
   to { transform: none; }
 }
+/* Arranca con la copa armada en primer plano (zoom 2.1x centrado en la copa)
+   y se aleja hasta el encuadre normal mientras las capas se separan.
+   Origen 0 0 del SVG: el punto (120, 320) de la copa cae en el centro del viewBox (225, 270). */
 @keyframes explode-shift {
-  from { transform: translateX(95px); }
+  from { transform: translate(-27px, -402px) scale(2.1); }
   to { transform: none; }
 }
 @keyframes label-in {
@@ -153,12 +156,14 @@
     .explode-piece {
       animation: explode-in linear both;
       animation-timeline: --explode;
-      animation-range: contain 5% contain 75%;
+      animation-range: contain 12% contain 75%;
     }
     .explode-shift {
-      animation: explode-shift linear both;
+      transform-box: view-box;
+      transform-origin: 0 0;
+      animation: explode-shift ease-out both;
       animation-timeline: --explode;
-      animation-range: contain 5% contain 75%;
+      animation-range: contain 0% contain 65%;
     }
     .explode-label {
       animation: label-in linear both;

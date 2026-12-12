@@ -86,7 +86,7 @@ export function ExplodedProduct({ productName, ingredients }: { productName: str
       aria-label={`${productName} desarmada: ${items.join(", ")}`}
       className="h-full max-h-[34rem] w-full"
     >
-      {/* Armada, la copa va al centro; al desarmarse se corre a la izquierda para dar lugar a los nombres. */}
+      {/* Armada, la copa se ve de cerca; al desarmarse la vista se aleja y deja lugar a los nombres (ver .explode-shift). */}
       <g className="explode-shift">
       {/* Copa: vidrio, tallo y base. */}
       <g aria-hidden>
