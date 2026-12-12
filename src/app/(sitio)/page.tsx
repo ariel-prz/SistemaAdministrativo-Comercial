@@ -23,6 +23,7 @@ const jsonLd = {
     postalCode: BUSINESS.postalCode,
     addressCountry: BUSINESS.country,
   },
+  openingHours: BUSINESS.openingHours,
   sameAs: [BUSINESS.facebookHref],
   servesCuisine: ["Helados", "Frutas", "Café"],
 };

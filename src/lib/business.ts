@@ -1,7 +1,6 @@
 /**
  * Datos públicos del local. Verificados en fuentes públicas (Visit Ibarra,
- * Tripadvisor, Facebook) salvo el horario, que viene solo de Tripadvisor:
- * confírmalo con el local antes de publicar.
+ * Tripadvisor, Facebook). El horario lo confirmó el local (2026-12-11).
  */
 export const BUSINESS = {
   name: "La Rosinelda",
@@ -18,5 +17,7 @@ export const BUSINESS = {
   whatsappHref: "https://wa.me/593992579079",
   facebookHref: "https://www.facebook.com/rosineldaec",
   mapsHref: "https://www.google.com/maps/search/?api=1&query=La%20Rosinelda%2C%20Bartolom%C3%A9%20Garc%C3%ADa%20y%20Teodoro%20G%C3%B3mez%2C%20Ibarra",
-  hours: "Todos los días, de 9:00 a 19:45",
+  hours: "Todos los días, de 9:00 a 19:00",
+  /** Mismo horario en formato schema.org. */
+  openingHours: "Mo-Su 09:00-19:00",
 } as const;
