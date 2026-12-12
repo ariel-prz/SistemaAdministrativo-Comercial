@@ -5,9 +5,12 @@
 import { z } from "zod";
 import { CATEGORY_KINDS, SUPPLY_UNITS } from "@/db/schema";
 
-const id = z.coerce.number().int().positive();
-const cents = z.number().int().nonnegative();
-const qty = z.number().int().positive();
+// Topes de cordura: nada de esta heladería se acerca, y evitan desbordes y montos absurdos.
+const MAX_CENTS = 100_000_000; // USD 1 000 000
+const MAX_QTY = 1_000_000_000;
+const id = z.coerce.number().int().positive().max(Number.MAX_SAFE_INTEGER);
+const cents = z.number().int().nonnegative().max(MAX_CENTS);
+const qty = z.number().int().positive().max(MAX_QTY);
 
 export const paymentInputSchema = z.discriminatedUnion("method", [
   z.object({ method: z.literal("efectivo"), tenderedCents: cents }),
@@ -22,7 +25,7 @@ export const checkoutSchema = z.object({
     .object({
       idNumber: z.string().regex(/^(\d{10}|\d{13})$/),
       name: z.string().trim().min(1).max(120),
-      email: z.email().optional().nullable(),
+      email: z.email().max(200).optional().nullable(),
     })
     .optional(),
   payment: paymentInputSchema,
@@ -33,7 +36,8 @@ export const productInputSchema = z.object({
   name: z.string().trim().min(1).max(80),
   description: z.string().max(500).optional(),
   priceCents: cents,
-  imageUrl: z.url().nullable().optional(),
+  // Solo https: bloquea javascript:, data: y http en lo que luego va a un <img>.
+  imageUrl: z.url({ protocol: /^https$/ }).max(500).nullable().optional(),
   layerColor: z.string().regex(/^#[0-9a-fA-F]{6}$/).nullable().optional(),
   featured: z.boolean().optional(),
   active: z.boolean().optional(),
@@ -47,8 +51,8 @@ export const recipeSchema = z.object({
 export const supplyInputSchema = z.object({
   name: z.string().trim().min(1).max(80),
   unit: z.enum(SUPPLY_UNITS),
-  stockQty: z.number().int().nonnegative().optional(),
-  minQty: z.number().int().nonnegative().optional(),
+  stockQty: z.number().int().nonnegative().max(MAX_QTY).optional(),
+  minQty: z.number().int().nonnegative().max(MAX_QTY).optional(),
 });
 
 export const supplyPatchSchema = supplyInputSchema
@@ -58,7 +62,7 @@ export const supplyPatchSchema = supplyInputSchema
 
 export const stockEntrySchema = z.object({ qty, note: z.string().max(200).optional() });
 export const stockAdjustSchema = z.object({
-  delta: z.number().int().refine((n) => n !== 0, "El ajuste no puede ser 0"),
+  delta: z.number().int().min(-MAX_QTY).max(MAX_QTY).refine((n) => n !== 0, "El ajuste no puede ser 0"),
   note: z.string().trim().min(3).max(200),
 });
 
