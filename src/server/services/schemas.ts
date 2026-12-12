@@ -67,6 +67,13 @@ export const stockAdjustSchema = z.object({
 });
 
 export const voidInvoiceSchema = z.object({ reason: z.string().trim().min(5).max(200) });
+export const businessSchema = z.object({
+  name: z.string().trim().min(2).max(80),
+  tagline: z.string().trim().max(120),
+  address: z.string().trim().min(5).max(160),
+  // RUC de Ecuador: 13 dígitos que terminan en 001.
+  ruc: z.string().regex(/^\d{10}001$/, "El RUC tiene 13 dígitos y termina en 001"),
+});
 export const ivaSchema = z.object({ ivaBps: z.number().int().min(0).max(10_000) });
 export const categoryKindSchema = z.enum(CATEGORY_KINDS);
 export const idParam = id;

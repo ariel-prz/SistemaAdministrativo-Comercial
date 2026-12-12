@@ -39,6 +39,12 @@ const CASES: Case[] = [
   { route: "supplies/[id]/adjust", method: "POST", access: "admin", id: () => ids().supply, body: () => ({ delta: -1, note: "Prueba" }) },
   { route: "settings", method: "GET", access: "staff" },
   { route: "settings", method: "PUT", access: "admin", body: () => ({ ivaBps: 1500 }) },
+  {
+    route: "settings/business",
+    method: "PUT",
+    access: "admin",
+    body: () => ({ name: "La Rosinelda", tagline: "", address: "Ibarra, Ecuador", ruc: "1099999999001" }),
+  },
   { route: "dashboard", method: "GET", access: "admin" },
   { route: "checkout/quote", method: "POST", access: "staff", body: () => ({ items: [{ productId: ids().product, qty: 1 }] }) },
   {
