@@ -1,0 +1,29 @@
+{
+  "note": "Fotos reales de La Rosinelda (carpeta FOTOS DE PRODUCTO del organizador). Precios genéricos de referencia: se cambian en Catálogo.",
+  "categories": [
+    { "name": "Postres", "kind": "copa" },
+    { "name": "Cafetería", "kind": "bebida" }
+  ],
+  "products": [
+    { "slug": "copa-rosinelda", "name": "Copa Rosinelda", "existing": true },
+    { "slug": "copa-tropical", "name": "Copa Tropical", "category": "Copas", "priceCents": 450, "description": "Helado con fruta picada, crema, salsa y barquillos." },
+    { "slug": "copa-amor", "name": "Copa Amor", "category": "Copas", "priceCents": 450, "description": "Helado con fresas, fruta picada, salsa de chocolate y barquillos." },
+    { "slug": "copa-mix", "name": "Copa Mix", "category": "Copas", "priceCents": 450, "description": "Varios sabores de helado con crema, queso rallado y barquillo." },
+    { "slug": "copa-payaso", "name": "Copa Payaso", "category": "Copas", "priceCents": 350, "description": "La copa de los niños: helado decorado con cara de payaso y gragea." },
+    { "slug": "copa-frisky", "name": "Copa Frisky", "category": "Copas", "priceCents": 475, "description": "Helado con fruta picada, crema, queso rallado y fresas." },
+    { "slug": "banana-split", "name": "Banana Split", "category": "Copas", "priceCents": 500, "description": "Tres bolas de helado sobre banano con crema, queso rallado y fresas." },
+    { "slug": "fresas-con-crema", "name": "Fresas con crema", "category": "Postres", "priceCents": 350, "description": "Fresas frescas con crema batida." },
+    { "slug": "duraznos-con-crema", "name": "Duraznos con crema", "category": "Postres", "priceCents": 350, "description": "Duraznos en almíbar con crema y fresa." },
+    { "slug": "ensalada-de-frutas", "name": "Ensalada de frutas", "category": "Postres", "priceCents": 325, "description": "Fruta fresca picada con helado, crema y queso rallado." },
+    { "slug": "crepes", "name": "Crepes", "category": "Postres", "priceCents": 400, "description": "Crepe con fruta, salsa de chocolate y una bola de helado." },
+    { "slug": "waffles", "name": "Waffles", "category": "Postres", "priceCents": 425, "description": "Waffle con fruta, miel y una bola de helado." },
+    { "slug": "helados-de-palo", "name": "Helados de palo", "category": "Postres", "priceCents": 100, "description": "Paleta de fruta natural. Pregunta por los sabores del día." },
+    { "slug": "frozen-de-sabores", "name": "Frozen de sabores", "category": "Bebidas", "priceCents": 300, "description": "Bebida helada batida con crema y salsa." },
+    { "slug": "granizado-de-sabores", "name": "Granizado de sabores", "category": "Bebidas", "priceCents": 250, "description": "Hielo raspado con jarabe de sabores." },
+    { "slug": "granizado-natural", "name": "Granizado natural", "category": "Bebidas", "priceCents": 200, "description": "Granizado con fruta natural y crema." },
+    { "slug": "desayuno", "name": "Desayuno", "category": "Cafetería", "priceCents": 450, "description": "Café, jugo natural, huevos revueltos y sánduche en croissant." },
+    { "slug": "sanduches", "name": "Sánduches", "category": "Cafetería", "priceCents": 350, "description": "Sánduche tostado con ensalada y chips." },
+    { "slug": "afogato", "name": "Afogato", "category": "Cafetería", "priceCents": 300, "description": "Café espresso con helado." },
+    { "slug": "latte-frio", "name": "Latte frío", "category": "Cafetería", "priceCents": 275, "description": "Café con leche servido frío." }
+  ]
+}

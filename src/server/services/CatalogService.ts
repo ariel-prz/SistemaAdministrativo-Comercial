@@ -1,5 +1,5 @@
 import type { CategoryKind } from "@/db/schema";
-import { NotFoundError, Product, Recipe, ValidationError, type Ingredient } from "@/domain";
+import { ConflictError, NotFoundError, Product, Recipe, ValidationError, type Ingredient } from "@/domain";
 import type { ProductInput, Repositories, UnitOfWork } from "../repositories";
 
 /** Catálogo: productos, categorías y recetas. */
@@ -24,6 +24,17 @@ export class CatalogService {
 
   listCategories() {
     return this.repos.categories.list();
+  }
+
+  /** Nueva categoría al final de la lista. El nombre no se repite (sin distinguir mayúsculas). */
+  async createCategory(input: { name: string; kind: CategoryKind }) {
+    const all = await this.repos.categories.list();
+    const name = input.name.trim();
+    if (all.some((c) => c.name.toLocaleLowerCase("es") === name.toLocaleLowerCase("es"))) {
+      throw new ConflictError(`Ya existe la categoría ${name}`);
+    }
+    const sort = all.reduce((m, c) => Math.max(m, c.sort), 0) + 1;
+    return this.repos.categories.create({ name, kind: input.kind, sort });
   }
 
   async get(id: number): Promise<Product> {

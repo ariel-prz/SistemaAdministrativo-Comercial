@@ -150,6 +150,16 @@ describe("InventoryService", () => {
   });
 });
 
+describe("CatalogService.createCategory", () => {
+  it("crea al final y no repite nombres", async () => {
+    const before = await app.catalog.listCategories();
+    const cat = await app.catalog.createCategory({ name: " Cafetería ", kind: "bebida" });
+    expect(cat.name).toBe("Cafetería");
+    expect(cat.sort).toBe(Math.max(0, ...before.map((c) => c.sort)) + 1);
+    await expect(app.catalog.createCategory({ name: "cafetería", kind: "copa" })).rejects.toBeInstanceOf(ConflictError);
+  });
+});
+
 describe("DashboardService", () => {
   it("resume solo ventas pagadas del día", async () => {
     const d = await app.dashboard.summary();
