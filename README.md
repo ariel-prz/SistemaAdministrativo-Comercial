@@ -2,7 +2,28 @@
 
 Proyecto para VibeThon 2026. Una sola app web responsive para La Rosinelda (heladería, cafetería y frutería de Ibarra, desde 1988): catálogo, punto de venta, pago simulado, facturación, inventario con recetas, panel de gestión, roles y sitio promocional.
 
-> README en construcción. Se completa al cierre del sábado con mapa de la base, uso de IA, pasos de prueba y URL de producción.
+**Demo en producción:** https://sistemaadministrativo-comercial.vercel.app (credenciales abajo, en [Credenciales demo](#credenciales-demo)).
+
+## Módulos
+
+| # | Módulo | Dónde | Quién |
+| --- | --- | --- | --- |
+| 1 | Catálogo con fotos (Vercel Blob) | `/admin/catalogo` | Admin |
+| 2 | Punto de venta | `/pos` | Cajero y admin |
+| 3 | Pago simulado (efectivo con vuelto, tarjeta, transferencia) | Botón "Cobrar" del POS | Cajero y admin |
+| 4 | Facturación imprimible y anulación | `/admin/facturas` | Admin; el cajero consulta |
+| 5 | Inventario con recetas (descuento automático por venta) | `/admin/inventario`, receta en cada producto | Admin; el cajero consulta |
+| 6 | Panel de gestión | `/admin` | Admin |
+| 7 | Roles admin y cajero | `/login`, `src/proxy.ts`, `requireRole` | Todos |
+| 8 | Sitio promocional | `/`, `/menu`, `/arma-tu-helado`; promociones en `/admin/promociones` | Público |
+
+Extra: `/admin/ajustes` cambia el IVA (con vista previa del desglose) y los datos del local que salen en la factura.
+
+### Micro-interacción del Vibe Pack: "Arma tu helado"
+
+En `/arma-tu-helado` el visitante elige cono o vaso, hasta tres sabores y sus toppings. Cada capa cae y rebota al agregarse, y el botón "Ver el timelapse" vuelve a armar el helado capa por capa con su paso actual ("Capa 3 de 6: Helado de mora"). Los colores salen de `products.layer_color`, así que un sabor nuevo del catálogo aparece solo. Respeta `prefers-reduced-motion`. No hace pedidos en línea: el precio es referencial y se cobra en caja.
+
+Colores de marca usados: rosa `#E81F76` (primario), café `#6B3A14` (texto) y amarillo `#F5CE3E` (acento).
 
 ## Stack
 
@@ -26,7 +47,117 @@ Proyecto para VibeThon 2026. Una sola app web responsive para La Rosinelda (hela
 
 ## Base de datos
 
-14 tablas en `src/db/schema.ts`: `settings`, `users`, `categories`, `products`, `supplies`, `recipes`, `stock_movements`, `customers`, `sales`, `sale_items`, `payment_attempts`, `invoices`, `counters`, `promotions`. Restricciones `CHECK` en la base impiden stock negativo, montos descuadrados y estados inválidos.
+14 tablas en `src/db/schema.ts`, migración en `drizzle/`: `settings`, `users`, `categories`, `products`, `supplies`, `recipes`, `stock_movements`, `customers`, `sales`, `sale_items`, `payment_attempts`, `invoices`, `counters`, `promotions`. Restricciones `CHECK` en la base impiden stock negativo, montos descuadrados y estados inválidos.
+
+```mermaid
+erDiagram
+  categories ||--o{ products : agrupa
+  products ||--o{ recipes : "se prepara con"
+  supplies ||--o{ recipes : "se usa en"
+  supplies ||--o{ stock_movements : registra
+  users ||--o{ sales : cobra
+  customers ||--o{ sales : compra
+  sales ||--|{ sale_items : contiene
+  products ||--o{ sale_items : vendido
+  sales ||--o{ payment_attempts : intenta
+  sales ||--|| invoices : factura
+  customers ||--o{ invoices : "a nombre de"
+  sales ||--o{ stock_movements : descuenta
+  invoices ||--o{ stock_movements : "devuelve al anular"
+  users ||--o{ stock_movements : hace
+
+  categories {
+    int id PK
+    text name
+    text kind "sabor, cono, copa, topping, bebida"
+  }
+  products {
+    int id PK
+    int category_id FK
+    text name
+    int price_cents "con IVA"
+    text image_url "Vercel Blob"
+    text layer_color "Arma tu helado"
+    bool active
+    bool featured
+  }
+  supplies {
+    int id PK
+    text name
+    text unit "g, ml, unidad"
+    int stock_qty "CHECK >= 0"
+    int min_qty
+  }
+  recipes {
+    int product_id FK
+    int supply_id FK
+    int qty
+  }
+  stock_movements {
+    int id PK
+    int supply_id FK
+    text type "ingreso, venta, ajuste, anulacion"
+    int qty
+    int sale_id FK
+    int invoice_id FK
+  }
+  users {
+    int id PK
+    text email
+    text role "admin, cajero"
+    bool active
+  }
+  customers {
+    int id PK
+    text id_number "cédula o RUC"
+    text name
+  }
+  sales {
+    int id PK
+    int user_id FK
+    int customer_id FK
+    text status "pagada, anulada"
+    int subtotal_cents
+    int iva_bps
+    int iva_cents
+    int total_cents
+  }
+  sale_items {
+    int id PK
+    int sale_id FK
+    int product_id FK
+    text name_snapshot
+    int unit_price_cents
+    int qty
+  }
+  payment_attempts {
+    int id PK
+    int sale_id FK
+    text method
+    text status "aprobado, rechazado"
+    int amount_cents
+  }
+  invoices {
+    int id PK
+    int number "correlativo"
+    int sale_id FK
+    int total_cents
+    text status
+    text void_reason
+  }
+  promotions {
+    int id PK
+    text title
+    bool active
+    int starts_at
+    int ends_at
+  }
+```
+
+`settings` guarda el IVA (`iva_bps`) y los datos del local en pares clave y valor; `counters` da el número correlativo de factura dentro de la misma transacción.
+
+**Cómo es atómica una venta:** el pago simulado se resuelve primero; si se aprueba, una sola transacción de escritura crea la venta, sus líneas, el pago, la factura con su número, descuenta cada insumo de la receta con una guarda `stock_qty >= qty` y registra los movimientos. Si un insumo no alcanza, todo se deshace y la API responde 409 con lo que falta. Un pago rechazado queda guardado en `payment_attempts` sin tocar stock.
+
 
 ## Roles y seguridad
 
@@ -191,6 +322,15 @@ classDiagram
   class DashboardService {
     +summary()
   }
+  class Promotion {
+    +active, startsAt, endsAt
+    +isCurrent(now) boolean
+    +status(now)
+  }
+  class PromotionService {
+    +listCurrent(), listAll()
+    +create(), update(), remove()
+  }
 
   DrizzleRepository <|-- DrizzleProductRepository
   DrizzleRepository <|-- DrizzleSupplyRepository
@@ -203,6 +343,8 @@ classDiagram
   InvoiceService ..> Invoice
   InventoryService --> UnitOfWork
   CatalogService --> Repositories
+  PromotionService --> Repositories
+  PromotionService ..> Promotion
   DashboardService --> Repositories
 ```
 
@@ -255,6 +397,29 @@ npm run dev
 ```
 
 Para una base local sin Turso: `TURSO_DATABASE_URL=file:local.db`.
+
+## Cómo probarlo (5 minutos)
+
+1. Abre la [portada](https://sistemaadministrativo-comercial.vercel.app): promociones vigentes y favoritos salen de la base. Entra a **Arma tu helado**, elige tres sabores y toppings y toca **Ver el timelapse**.
+2. Entra como **cajero** en `/login`. En el POS agrega una Copa Rosinelda y dos conos, toca **Cobrar**:
+   - tarjeta terminada en `0000`: el pago se rechaza y no se crea venta;
+   - efectivo con un billete de $20: aprobado, muestra el vuelto y la factura.
+3. Intenta abrir `/admin/catalogo` como cajero: te devuelve al POS. Inventario y facturas se ven sin botones de edición.
+4. Cierra sesión y entra como **admin**. En `/admin` el panel ya muestra la venta. En **Facturas** abre la factura, imprímela y anúlala con un motivo: el stock vuelve.
+5. En **Inventario** el historial del insumo muestra la venta y la anulación. Haz un ajuste negativo grande en "Café molido" y aparece la alerta de stock bajo, también en el panel.
+6. En **Catálogo** edita un precio o sube una foto, y cambia la receta. En **Promociones** crea una con fechas y mírala en la portada. En **Ajustes** cambia el IVA a 12 % y cotiza en el POS: el total no cambia, cambia el desglose.
+
+## Pruebas automáticas
+
+`npm test` corre 240+ pruebas con Vitest, sin mocks de base: dinero e IVA al centavo, clases de dominio, servicios contra una base libSQL temporal con la migración real (venta atómica, rollback, anulación, promociones), y la matriz de seguridad de `src/test/security/`. Antes de cada PR también se corrieron `tsc`, `eslint`, `next build` y un recorrido en navegador con Playwright de cada módulo en escritorio y celular.
+
+## Uso de IA
+
+El proyecto se hizo con IA de forma declarada, como pide el reto:
+
+- **Claude (Claude Code)** escribió el código en hilos separados por tarea: plan y arquitectura, construcción por bloques (un PR por bloque con commits pequeños), capa orientada a objetos y pruebas de seguridad. Cada hilo corrió pruebas, build y capturas en navegador antes de abrir su PR.
+- **Ariel** definió el alcance, tomó las decisiones de negocio (precios con IVA incluido, horario, qué productos mostrar, la micro-interacción), revisó y fusionó cada PR, configuró Turso, Vercel y Blob, y grabó el pitch.
+- Los colores y el logo vienen del manual de marca de La Rosinelda (Vibe Pack); las fuentes son alternativas libres a Myriad Pro y Harrington.
 
 ## Credenciales demo
 
