@@ -8,13 +8,20 @@ import { Modal } from "@/components/ui/Modal";
 import { Switch } from "@/components/ui/Switch";
 import { ConeIcon } from "@/components/icons/ConeIcon";
 import { ApiError, apiFetch } from "@/lib/api-client";
+import { Slug } from "@/domain/Slug";
 import { formatUSD } from "@/server/money";
+import { MediaManager } from "./MediaManager";
 import { PriceForm } from "./PriceForm";
 import { ProductForm } from "./ProductForm";
 import { RecipeEditor } from "./RecipeEditor";
 import type { Category, Product, Supply } from "./types";
 
-type Dialog = { type: "edit"; product: Product | null } | { type: "recipe"; product: Product } | { type: "price"; product: Product } | null;
+type Dialog =
+  | { type: "edit"; product: Product | null }
+  | { type: "recipe"; product: Product }
+  | { type: "price"; product: Product }
+  | { type: "media"; product: Product }
+  | null;
 
 /** canEdit = admin. El cajero ve el catálogo y solo puede cambiar precios. */
 export function CatalogManager({ canEdit }: { canEdit: boolean }) {
@@ -55,6 +62,8 @@ export function CatalogManager({ canEdit }: { canEdit: boolean }) {
     return () => clearTimeout(t);
   }, [toast]);
 
+  // Mismos slugs que el sitio público: se asignan sobre los productos activos.
+  const slugs = useMemo(() => Slug.assign((products ?? []).filter((p) => p.active)), [products]);
   const catName = useMemo(() => new Map(categories.map((c) => [c.id, c.name])), [categories]);
   const visible = useMemo(() => {
     const q = query.trim().toLocaleLowerCase("es");
@@ -176,20 +185,25 @@ export function CatalogManager({ canEdit }: { canEdit: boolean }) {
                 <p className="font-display text-xl text-rosa-600">{formatUSD(p.priceCents)}</p>
               </div>
               {canEdit ? (
-              <div className="flex items-center justify-between gap-2 border-t border-cafe-100 pt-3">
-                <label className="flex items-center gap-2 text-sm text-cafe-700">
-                  <Switch checked={p.active} onChange={(v) => void patch(p, { active: v })} label={`Activo: ${p.name}`} />
-                  {p.active ? "Activo" : "Inactivo"}
-                </label>
-                <div className="flex gap-1">
+              <div className="space-y-2 border-t border-cafe-100 pt-3">
+                <div className="flex items-center justify-between gap-2">
+                  <label className="flex items-center gap-2 text-sm text-cafe-700">
+                    <Switch checked={p.active} onChange={(v) => void patch(p, { active: v })} label={`Activo: ${p.name}`} />
+                    {p.active ? "Activo" : "Inactivo"}
+                  </label>
+                  <Button variant="secondary" onClick={() => setDialog({ type: "edit", product: p })}>
+                    Editar
+                  </Button>
+                </div>
+                <div className="grid grid-cols-3 gap-1">
                   <Button variant="ghost" onClick={() => setDialog({ type: "recipe", product: p })}>
                     Receta
                   </Button>
+                  <Button variant="ghost" onClick={() => setDialog({ type: "media", product: p })}>
+                    Página
+                  </Button>
                   <Button variant="ghost" onClick={() => setDialog({ type: "price", product: p })}>
                     Precio
-                  </Button>
-                  <Button variant="secondary" onClick={() => setDialog({ type: "edit", product: p })}>
-                    Editar
                   </Button>
                 </div>
               </div>
@@ -243,6 +257,15 @@ export function CatalogManager({ canEdit }: { canEdit: boolean }) {
             }}
           />
         )}
+      </Modal>
+
+      <Modal
+        open={dialog?.type === "media"}
+        onClose={() => setDialog(null)}
+        title={dialog?.type === "media" ? `Página pública: ${dialog.product.name}` : "Página pública"}
+        className="w-[min(100%-2rem,48rem)]"
+      >
+        {dialog?.type === "media" && <MediaManager product={dialog.product} slug={slugs.get(dialog.product.id) ?? null} />}
       </Modal>
 
       <div aria-live="polite" className="pointer-events-none fixed inset-x-0 bottom-6 flex justify-center">

@@ -12,6 +12,8 @@ const csp = [
   `script-src 'self' 'unsafe-inline'${isDev ? " 'unsafe-eval'" : ""} https://vercel.live`,
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' blob: data: https://*.public.blob.vercel-storage.com https://vercel.live https://vercel.com",
+  // Videos de producto servidos desde Vercel Blob.
+  "media-src 'self' https://*.public.blob.vercel-storage.com",
   "font-src 'self' data: https://vercel.live",
   "connect-src 'self' https://vercel.live wss://ws-us3.pusher.com",
   "frame-src https://vercel.live",

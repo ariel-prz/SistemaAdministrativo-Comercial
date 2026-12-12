@@ -54,3 +54,22 @@ export async function uploadImage(file: File, folder: "productos" | "promociones
   const { url } = await apiFetch<{ url: string }>("/api/upload", { method: "POST", body: form });
   return url;
 }
+
+/** Tope del servidor para un archivo subido (Vercel corta el cuerpo en 4.5 MB). */
+export const MAX_UPLOAD_BYTES = 4 * 1024 * 1024;
+
+/** Sube un video corto tal cual (sin recomprimir: eso se hace antes, ver README). */
+export async function uploadVideo(file: File): Promise<string> {
+  if (!["video/mp4", "video/webm"].includes(file.type)) {
+    throw new ApiError(415, "El video debe ser MP4 o WEBM", "bad_type");
+  }
+  if (file.size > MAX_UPLOAD_BYTES) {
+    const mb = (file.size / 1024 / 1024).toFixed(1);
+    throw new ApiError(413, `El video pesa ${mb} MB. Comprímelo a menos de 4 MB (ideal: menos de 1 MB) y vuelve a subirlo.`, "too_large");
+  }
+  const form = new FormData();
+  form.set("file", file);
+  form.set("folder", "productos");
+  const { url } = await apiFetch<{ url: string }>("/api/upload", { method: "POST", body: form });
+  return url;
+}
