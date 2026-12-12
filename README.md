@@ -35,6 +35,25 @@ Proyecto para VibeThon 2026. Una sola app web responsive para La Rosinelda (hela
 - Cada ruta de API llama a `requireRole(...)`, que además confirma en la base que el usuario sigue activo. El proxy solo no basta.
 - Mapa de permisos en `src/lib/access.ts`: el cajero entra a `/pos` y ve inventario y facturas en modo consulta. El admin entra a todo.
 
+### Medidas de seguridad y cómo se prueban
+
+`npm test` corre las pruebas de seguridad de `src/test/security/` contra los route handlers reales y una base libSQL temporal.
+
+| Riesgo | Medida | Prueba |
+| --- | --- | --- |
+| Acceso sin permiso | `requireRole` en cada ruta; el rol se lee de la base, no del token | `authz.test.ts`: cada método de cada ruta contra anónimo (401), cajero (403 en rutas admin), usuario desactivado y admin. Falla si se agrega una ruta sin clasificarla |
+| Token falsificado | JWT HS256 verificado con algoritmo fijo | Token con otra clave, `alg: none`, rol editado y token vencido: 401 |
+| Precios manipulados | El servidor calcula precio, IVA y total desde la base e ignora lo que mande el cliente | `tampering.test.ts`: venta con `priceCents: 1` y `totalCents: 1` se factura al precio real |
+| Descuentos regalados | Solo el admin puede enviar `discountCents`, nunca mayor al total | Cajero recibe 403 `discount_forbidden` |
+| Entradas maliciosas | Zod con tipos enteros, topes y URLs solo `https`; Drizzle parametriza todo el SQL | SQL en nombres, ids raros, `javascript:` en imágenes, `__proto__`, JSON roto |
+| Fuerza bruta en login | 5 fallos por correo+IP y 30 por IP cada 15 min (429 `too_many_attempts`) | `session.test.ts` |
+| Robo de cookie | `httpOnly`, `SameSite=Lax`, `Secure` en producción, 12 h | Flags de la cookie y logout que la borra |
+| CSRF | Además de `SameSite`, se rechaza toda escritura con `Origin` de otro sitio (403 `bad_origin`) | Origin ajeno, `null` y `sec-fetch-site: cross-site` |
+| XSS y clickjacking | CSP, `X-Frame-Options: DENY`, `nosniff`, HSTS, `Referrer-Policy`; React escapa el texto | Headers de `next.config.ts` |
+| Datos en caché | `Cache-Control: no-store` en `/api/*` | Headers |
+
+Límites conocidos: el límite de login vive en memoria de cada instancia de Vercel (frena fuerza bruta casual, no un ataque distribuido); cerrar sesión borra la cookie pero un token copiado antes sigue válido hasta vencer o hasta que el usuario se desactive; la CSP usa `'unsafe-inline'` para los scripts de Next en vez de nonces.
+
 ## Arquitectura orientada a objetos
 
 La lógica de negocio vive en clases, separada en tres capas. Cada capa solo conoce a la de abajo, y ninguna pantalla habla directo con la base.
@@ -216,10 +235,12 @@ Siempre `{ error: { code, message, details? } }`. Los mensajes están en españo
 | --- | --- | --- |
 | 400 | `validation` | Datos inválidos (Zod o reglas de dominio) |
 | 401 / 403 | `unauthenticated` / `forbidden` | Sin sesión o rol no permitido |
+| 403 | `discount_forbidden` / `bad_origin` | Cajero intentó descontar / escritura desde otro sitio |
 | 402 | `payment_rejected` | Pago simulado rechazado; `details.attemptId` |
 | 404 | `not_found` | Producto, insumo o factura inexistente |
 | 409 | `insufficient_stock` | `details.shortages` con insumo, requerido y disponible |
 | 409 | `conflict` | Factura ya anulada |
+| 429 | `too_many_attempts` | Demasiados intentos de login; `details.retryAfterSeconds` |
 
 ## Correr en local
 
@@ -229,7 +250,7 @@ cp .env.example .env.local     # completa las variables
 npm run db:migrate             # crea las tablas
 npm run db:seed                # datos demo (usa -- --reset para reiniciar)
 npm run db:check               # prueba transacción y rollback contra la base
-npm test                       # dominio, servicios (base libSQL temporal), dinero e IVA
+npm test                       # dominio, servicios, dinero e IVA y pruebas de seguridad
 npm run dev
 ```
 
