@@ -6,6 +6,7 @@ import type { Executor } from "./DrizzleRepository";
 import { DrizzleInvoiceRepository, type InvoiceRepository } from "./InvoiceRepository";
 import { DrizzlePaymentRepository, type PaymentRepository } from "./PaymentRepository";
 import { DrizzleProductRepository, type ProductRepository } from "./ProductRepository";
+import { DrizzlePromotionRepository, type PromotionRepository } from "./PromotionRepository";
 import { DrizzleRecipeRepository, type RecipeRepository } from "./RecipeRepository";
 import { DrizzleSaleRepository, type SaleRepository } from "./SaleRepository";
 import { DrizzleSettingsRepository, type SettingsRepository } from "./SettingsRepository";
@@ -27,6 +28,7 @@ export interface Repositories {
   invoices: InvoiceRepository;
   dashboard: DashboardRepository;
   users: UserRepository;
+  promotions: PromotionRepository;
 }
 
 export function createRepositories(executor: Executor): Repositories {
@@ -43,6 +45,7 @@ export function createRepositories(executor: Executor): Repositories {
     invoices: new DrizzleInvoiceRepository(executor),
     dashboard: new DrizzleDashboardRepository(executor),
     users: new DrizzleUserRepository(executor),
+    promotions: new DrizzlePromotionRepository(executor),
   };
 }
 
@@ -70,6 +73,7 @@ export * from "./DashboardRepository";
 export * from "./InvoiceRepository";
 export * from "./PaymentRepository";
 export * from "./ProductRepository";
+export * from "./PromotionRepository";
 export * from "./RecipeRepository";
 export * from "./SaleRepository";
 export * from "./SettingsRepository";

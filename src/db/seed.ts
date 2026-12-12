@@ -79,7 +79,7 @@ async function main() {
     const cats = await tx
       .insert(s.categories)
       .values([
-        { name: "Helados de paila", kind: "sabor", sort: 1 },
+        { name: "Helados de fruta", kind: "sabor", sort: 1 },
         { name: "Conos", kind: "cono", sort: 2 },
         { name: "Copas", kind: "copa", sort: 3 },
         { name: "Toppings", kind: "topping", sort: 4 },
@@ -148,7 +148,7 @@ async function main() {
         name: `Helado de ${f}`,
         kind: "sabor" as const,
         priceCents: 150,
-        description: `Una bola de helado de paila de ${f}, hecho con fruta natural.`,
+        description: `Una bola de helado de ${f}, hecho a mano con fruta natural.`,
         featured: i < 2,
         layerColor: flavorColors[f],
         recipe: [
@@ -175,7 +175,7 @@ async function main() {
         name: "Copa Rosinelda",
         kind: "copa",
         priceCents: 450,
-        description: "Tres sabores de paila con crema, salsa de chocolate y fruta picada.",
+        description: "Tres sabores de fruta con crema, salsa de chocolate y fruta picada.",
         featured: true,
         recipe: [
           ["Helado de mora", 90],
@@ -194,9 +194,9 @@ async function main() {
         description: "Fruta fresca picada con crema y granola.",
         recipe: [["Fruta picada", 200], ["Crema chantilly", 30], ["Granola", 20], ["Vaso desechable", 1]],
       },
-      { name: "Extra crema", kind: "topping", priceCents: 50, description: "Porción de crema chantilly.", recipe: [["Crema chantilly", 30]] },
-      { name: "Extra salsa de chocolate", kind: "topping", priceCents: 50, description: "Porción de salsa de chocolate.", recipe: [["Salsa de chocolate", 20]] },
-      { name: "Extra granola", kind: "topping", priceCents: 50, description: "Porción de granola.", recipe: [["Granola", 20]] },
+      { name: "Extra crema", kind: "topping", priceCents: 50, description: "Porción de crema chantilly.", layerColor: "#FFF6EA", recipe: [["Crema chantilly", 30]] },
+      { name: "Extra salsa de chocolate", kind: "topping", priceCents: 50, description: "Porción de salsa de chocolate.", layerColor: "#4A2511", recipe: [["Salsa de chocolate", 20]] },
+      { name: "Extra granola", kind: "topping", priceCents: 50, description: "Porción de granola.", layerColor: "#C89B5A", recipe: [["Granola", 20]] },
       { name: "Café pasado", kind: "bebida", priceCents: 125, description: "Café de la casa.", recipe: [["Café molido", 15], ["Vaso desechable", 1]] },
       {
         name: "Batido de mora",
