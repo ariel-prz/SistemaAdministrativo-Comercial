@@ -27,7 +27,7 @@ En `/arma-tu-helado` el visitante elige cono o vaso, hasta tres sabores y sus to
 
 Cada producto activo tiene su página (ej. `/menu/copa-rosinelda`; el slug sale del nombre). Muestra precio, un video corto o la foto, la receta del inventario como una copa SVG que se llena capa por capa al hacer scroll (solo CSS, sin JavaScript; los empaques como el vaso no se muestran), una galería y productos de la misma categoría. Lleva canónica, Open Graph y datos estructurados `Product` + `BreadcrumbList` (y `VideoObject` si hay video con póster). `sitemap.xml` y `robots.txt` las incluyen.
 
-Fotos y videos se agregan sin tocar código: **Catálogo → Página** en cada producto. El primer video sale arriba; lo demás va a la galería.
+Fotos y videos se agregan sin tocar código: **Catálogo → Página** en cada producto. El primer video sale arriba; lo demás va a la galería. Para muchos a la vez, **Catálogo → Videos en lote**: se eligen todos los archivos juntos, cada uno nombrado con el slug del producto (`copa-mix.mp4` y su póster `copa-mix.webp`); los productos que ya tienen video se saltan.
 
 **Video sin castigar la carga.** La página pinta primero la imagen fija (optimizada por `next/image`); el video no se descarga hasta que está cerca de la pantalla, se pausa fuera de ella, no arranca solo con `prefers-reduced-motion` y siempre tiene botón de pausa. Súbelo ya comprimido: el video de muestra pasó de 2,95 MB a 238 KB con
 

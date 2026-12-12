@@ -10,6 +10,7 @@ import { ConeIcon } from "@/components/icons/ConeIcon";
 import { ApiError, apiFetch } from "@/lib/api-client";
 import { Slug } from "@/domain/Slug";
 import { formatUSD } from "@/server/money";
+import { BulkVideoLoader } from "./BulkVideoLoader";
 import { MediaManager } from "./MediaManager";
 import { PriceForm } from "./PriceForm";
 import { ProductForm } from "./ProductForm";
@@ -21,6 +22,7 @@ type Dialog =
   | { type: "recipe"; product: Product }
   | { type: "price"; product: Product }
   | { type: "media"; product: Product }
+  | { type: "bulk" }
   | null;
 
 /** canEdit = admin. El cajero ve el catálogo y solo puede cambiar precios. */
@@ -64,6 +66,10 @@ export function CatalogManager({ canEdit }: { canEdit: boolean }) {
 
   // Mismos slugs que el sitio público: se asignan sobre los productos activos.
   const slugs = useMemo(() => Slug.assign((products ?? []).filter((p) => p.active)), [products]);
+  const bySlug = useMemo(
+    () => new Map((products ?? []).flatMap((p) => (slugs.has(p.id) ? [[slugs.get(p.id)!, { id: p.id, name: p.name }] as const] : []))),
+    [products, slugs],
+  );
   const catName = useMemo(() => new Map(categories.map((c) => [c.id, c.name])), [categories]);
   const visible = useMemo(() => {
     const q = query.trim().toLocaleLowerCase("es");
@@ -103,9 +109,14 @@ export function CatalogManager({ canEdit }: { canEdit: boolean }) {
           </p>
         </div>
         {canEdit && (
-          <Button onClick={() => setDialog({ type: "edit", product: null })} disabled={!categories.length}>
-            + Nuevo producto
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            <Button variant="secondary" onClick={() => setDialog({ type: "bulk" })} disabled={!products?.length}>
+              Videos en lote
+            </Button>
+            <Button onClick={() => setDialog({ type: "edit", product: null })} disabled={!categories.length}>
+              + Nuevo producto
+            </Button>
+          </div>
         )}
       </div>
 
@@ -266,6 +277,10 @@ export function CatalogManager({ canEdit }: { canEdit: boolean }) {
         className="w-[min(100%-2rem,48rem)]"
       >
         {dialog?.type === "media" && <MediaManager product={dialog.product} slug={slugs.get(dialog.product.id) ?? null} />}
+      </Modal>
+
+      <Modal open={dialog?.type === "bulk"} onClose={() => setDialog(null)} title="Videos en lote" className="w-[min(100%-2rem,40rem)]">
+        {dialog?.type === "bulk" && <BulkVideoLoader products={bySlug} onDone={() => setToast("Carga de videos terminada")} />}
       </Modal>
 
       <div aria-live="polite" className="pointer-events-none fixed inset-x-0 bottom-6 flex justify-center">
