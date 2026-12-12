@@ -38,7 +38,7 @@ export class InventoryService {
 
   async update(id: number, input: Partial<Omit<SupplyInput, "stockQty">> & { active?: boolean }) {
     await this.get(id);
-    return (await this.repos.supplies.update(id, input))!;
+    return this.uow.run(async (tx) => (await tx.supplies.update(id, input))!);
   }
 
   /** Ingreso de mercadería: suma stock y deja el movimiento, en una transacción. */
@@ -65,7 +65,7 @@ export class InventoryService {
       }
       await tx.stockMovements.addMany([{ supplyId, type: "ajuste", qty: delta, userId, note }]);
       return (await tx.supplies.findById(supplyId))!;
-    });
+    }, { reason: note });
   }
 
   async history(supplyId: number, limit = 100) {

@@ -6,3 +6,4 @@ export { SaleService, type CheckoutCommand, type CheckoutReceipt } from "./SaleS
 export { SettingsService } from "./SettingsService";
 export { PromotionService } from "./PromotionService";
 export { ProductPageService, type ProductPage, type PublicIngredient } from "./ProductPageService";
+export { AuditService } from "./AuditService";

@@ -3,7 +3,7 @@
  * las reglas de negocio viven en las clases de dominio y los servicios.
  */
 import { z } from "zod";
-import { CATEGORY_KINDS, SUPPLY_UNITS } from "@/db/schema";
+import { AUDIT_OPS, CATEGORY_KINDS, SUPPLY_UNITS } from "@/db/schema";
 
 // Topes de cordura: nada de esta heladería se acerca, y evitan desbordes y montos absurdos.
 const MAX_CENTS = 100_000_000; // USD 1 000 000
@@ -91,3 +91,17 @@ export const ivaSchema = z.object({ ivaBps: z.number().int().min(0).max(10_000) 
 export const categoryKindSchema = z.enum(CATEGORY_KINDS);
 export const categoryInputSchema = z.object({ name: z.string().trim().min(1).max(40), kind: categoryKindSchema });
 export const idParam = id;
+
+/** Filtros de GET /api/audit. `withReason=1` deja solo anulaciones y ajustes con motivo. */
+export const auditQuerySchema = z.object({
+  entity: z.string().regex(/^[a-z_]{1,40}$/).optional(),
+  recordId: z.string().max(80).optional(),
+  userId: id.optional(),
+  op: z.enum(AUDIT_OPS).optional(),
+  origin: z.enum(["api", "seed", "consola", "sin_contexto"]).optional(),
+  withReason: z.enum(["1", "true"]).transform(() => true).optional(),
+  from: z.coerce.date().optional(),
+  to: z.coerce.date().optional(),
+  beforeId: id.optional(),
+  limit: z.coerce.number().int().min(1).max(500).optional(),
+});

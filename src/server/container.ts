@@ -6,8 +6,10 @@
 import { db, type Db } from "@/db/client";
 import { PaymentSimulator } from "@/domain";
 import { createRepositories, DrizzleUnitOfWork } from "./repositories";
+import { requestScope } from "./RequestScope";
 import { AuthService } from "./services/AuthService";
 import {
+  AuditService,
   CatalogService,
   DashboardService,
   InventoryService,
@@ -20,9 +22,9 @@ import {
 
 export function buildContainer(database: Db) {
   const repos = createRepositories(database);
-  const uow = new DrizzleUnitOfWork(database);
+  const uow = new DrizzleUnitOfWork(database, requestScope);
   const payments = new PaymentSimulator();
-  const settings = new SettingsService(repos);
+  const settings = new SettingsService(repos, uow);
   return {
     repos,
     payments,
@@ -35,6 +37,7 @@ export function buildContainer(database: Db) {
     dashboard: new DashboardService(repos),
     promotions: new PromotionService(repos),
     productPages: new ProductPageService(repos),
+    audit: new AuditService(repos),
   };
 }
 

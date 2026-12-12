@@ -2,6 +2,7 @@
 import { NextResponse } from "next/server";
 import { ZodError } from "zod";
 import { MoneyError } from "./money";
+import { clientIp, requestScope } from "./RequestScope";
 
 export class HttpError extends Error {
   constructor(
@@ -51,7 +52,8 @@ export function api<C = unknown>(handler: Handler<C>): Handler<C> {
   return async (req, ctx) => {
     if (isCrossSiteWrite(req)) return jsonError(403, "Origen no permitido", "bad_origin");
     try {
-      return await handler(req, ctx);
+      // Alcance de la petición: la auditoría toma de aquí la IP y el usuario (requireRole).
+      return await requestScope.run(clientIp(req), () => handler(req, ctx));
     } catch (err) {
       // HttpError y cualquier DomainError (src/domain/errors.ts) traen su propio status y code.
       if (isStatusError(err)) {

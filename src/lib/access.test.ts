@@ -14,6 +14,7 @@ describe("access", () => {
     expect(canAccess("cajero", "/admin")).toBe(false);
     expect(canAccess("cajero", "/admin/catalogo")).toBe(true);
     expect(canAccess("cajero", "/admin/ajustes")).toBe(false);
+    expect(canAccess("cajero", "/admin/auditoria")).toBe(false);
     expect(canAccess("cajero", "/admin/catalogoX")).toBe(false);
   });
 

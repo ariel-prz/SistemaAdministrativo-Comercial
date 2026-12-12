@@ -1,4 +1,6 @@
 import type { Db } from "@/db/client";
+import { clearAuditContext, writeAuditContext, type AuditActorSource } from "./AuditContext";
+import { DrizzleAuditRepository, type AuditRepository } from "./AuditRepository";
 import { DrizzleCategoryRepository, type CategoryRepository } from "./CategoryRepository";
 import { DrizzleCustomerRepository, type CustomerRepository } from "./CustomerRepository";
 import { DrizzleDashboardRepository, type DashboardRepository } from "./DashboardRepository";
@@ -31,6 +33,7 @@ export interface Repositories {
   dashboard: DashboardRepository;
   users: UserRepository;
   promotions: PromotionRepository;
+  audit: AuditRepository;
 }
 
 export function createRepositories(executor: Executor): Repositories {
@@ -49,6 +52,7 @@ export function createRepositories(executor: Executor): Repositories {
     dashboard: new DrizzleDashboardRepository(executor),
     users: new DrizzleUserRepository(executor),
     promotions: new DrizzlePromotionRepository(executor),
+    audit: new DrizzleAuditRepository(executor),
   };
 }
 
@@ -57,19 +61,39 @@ export function createRepositories(executor: Executor): Repositories {
  * se confirma junto o se deshace junto. Si `work` lanza, hay rollback.
  */
 export interface UnitOfWork {
-  run<T>(work: (repos: Repositories) => Promise<T>): Promise<T>;
+  run<T>(work: (repos: Repositories) => Promise<T>, options?: RunOptions): Promise<T>;
 }
 
-export class DrizzleUnitOfWork implements UnitOfWork {
-  constructor(private readonly db: Db) {}
+/** `reason` queda en cada fila de auditoría de la transacción (anulaciones, ajustes). */
+export type RunOptions = { reason?: string | null };
 
-  run<T>(work: (repos: Repositories) => Promise<T>): Promise<T> {
-    // libSQL abre la transacción en modo "write" por defecto.
-    return this.db.transaction((tx) => work(createRepositories(tx)));
+/**
+ * Con `audit`, cada transacción anota primero quién opera (tabla audit_context) y los
+ * triggers copian ese dato a audit_log. Sin él, los triggers guardan origin = 'sin_contexto'.
+ */
+export class DrizzleUnitOfWork implements UnitOfWork {
+  constructor(
+    private readonly db: Db,
+    private readonly audit?: AuditActorSource,
+  ) {}
+
+  run<T>(work: (repos: Repositories) => Promise<T>, options: RunOptions = {}): Promise<T> {
+    // libSQL abre la transacción en modo "write" (BEGIN IMMEDIATE) por defecto.
+    return this.db.transaction(async (tx) => {
+      const actor = this.audit?.current() ?? null;
+      if (actor) await writeAuditContext(tx, actor, options.reason ?? null);
+      const result = await work(createRepositories(tx));
+      // Se borra antes del commit para que la siguiente escritura no herede el usuario.
+      // Si `work` lanza, el rollback se lleva el contexto junto con todo lo demás.
+      if (actor) await clearAuditContext(tx);
+      return result;
+    });
   }
 }
 
 export type { Executor } from "./DrizzleRepository";
+export * from "./AuditContext";
+export * from "./AuditRepository";
 export * from "./CategoryRepository";
 export * from "./CustomerRepository";
 export * from "./DashboardRepository";

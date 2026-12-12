@@ -2,6 +2,7 @@ import "server-only";
 import { cookies } from "next/headers";
 import type { Role } from "@/db/schema";
 import { getContainer } from "./container";
+import { requestScope } from "./RequestScope";
 import { SESSION_COOKIE, type SessionUser } from "./session";
 
 const authService = () => getContainer().auth;
@@ -22,5 +23,7 @@ export async function getCurrentUser(): Promise<SessionUser | null> {
  *   const user = await requireRole("admin", "cajero");
  */
 export async function requireRole(...roles: Role[]): Promise<SessionUser> {
-  return authService().authorize(await sessionToken(), roles);
+  const user = await authService().authorize(await sessionToken(), roles);
+  requestScope.setUser(user); // la auditoría registra a esta persona
+  return user;
 }

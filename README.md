@@ -59,7 +59,7 @@ Colores de marca usados: rosa `#E81F76` (primario), café `#6B3A14` (texto) y am
 
 ## Base de datos
 
-15 tablas en `src/db/schema.ts`, migraciones en `drizzle/`: `settings`, `users`, `categories`, `products`, `product_media`, `supplies`, `recipes`, `stock_movements`, `customers`, `sales`, `sale_items`, `payment_attempts`, `invoices`, `counters`, `promotions`. Restricciones `CHECK` en la base impiden stock negativo, montos descuadrados y estados inválidos.
+17 tablas en `src/db/schema.ts`, migraciones en `drizzle/`: `settings`, `users`, `categories`, `products`, `product_media`, `supplies`, `recipes`, `stock_movements`, `customers`, `sales`, `sale_items`, `payment_attempts`, `invoices`, `counters`, `promotions`, más `audit_log` y `audit_context` (ver Auditoría). Restricciones `CHECK` en la base impiden stock negativo, montos descuadrados y estados inválidos.
 
 ```mermaid
 erDiagram
@@ -179,6 +179,17 @@ erDiagram
 
 **Cómo es atómica una venta:** el pago simulado se resuelve primero; si se aprueba, una sola transacción de escritura crea la venta, sus líneas, el pago, la factura con su número, descuenta cada insumo de la receta con una guarda `stock_qty >= qty` y registra los movimientos. Si un insumo no alcanza, todo se deshace y la API responde 409 con lo que falta. Un pago rechazado queda guardado en `payment_attempts` sin tocar stock.
 
+
+## Auditoría
+
+Toda escritura en las tablas con dinero o control (`products`, `sales`, `invoices`, `supplies`, `settings`, `users`, `recipes`, `customers`, `categories`) deja una fila en `audit_log` con quién, cuándo, desde qué IP, valores antes y después (JSON) y motivo. La capturan 27 triggers de la base, así que no se puede saltar desde el código; la pantalla es `/admin/auditoria` (solo admin) y la API `GET /api/audit` y `GET /api/audit/reconciliation`.
+
+1. `api()` abre un alcance por petición (`RequestScope`, AsyncLocalStorage) con la IP; `requireRole()` le pone el usuario.
+2. `DrizzleUnitOfWork.run()` escribe ese contexto como primera sentencia de la transacción en `audit_context` (una sola fila) y lo borra antes del commit. Es seguro porque Turso serializa las transacciones de escritura.
+3. Los triggers `AFTER INSERT/UPDATE/DELETE` copian `OLD`/`NEW` con `json_object` y el contexto a `audit_log`. Si la transacción falla, el rollback se lleva datos y auditoría juntos.
+4. Otros 3 triggers impiden `UPDATE`, `DELETE` y `REPLACE` sobre `audit_log`. Ambas tablas son `STRICT`.
+
+Modo tolerante: una escritura que no pasa por `UnitOfWork` (consola, script) se guarda igual con `origin = 'sin_contexto'`; nunca bloquea una venta. El seed se registra como `origin = 'seed'`. `password_hash` nunca entra al rastro (solo `password_changed`). Los triggers se generan con `npx tsx scripts/gen-audit-triggers.ts`; pruebas en `src/test/security/audit.test.ts`.
 
 ## Roles y seguridad
 
@@ -314,7 +325,19 @@ classDiagram
 
   class UnitOfWork {
     <<interface>>
-    +run(work) T
+    +run(work, reason?) T
+  }
+  class AuditActorSource {
+    <<interface>>
+    +current() AuditActor
+  }
+  class RequestScope {
+    +run(ip, fn)
+    +setUser(user)
+  }
+  class AuditService {
+    +list(filter)
+    +reconciliation()
   }
   class Repositories {
     <<interface>>
@@ -385,6 +408,10 @@ classDiagram
   ProductPageService ..> Slug
   ProductPageService ..> ProductMedia
   DashboardService --> Repositories
+  AuditActorSource <|.. RequestScope
+  UnitOfWork <|.. DrizzleUnitOfWork
+  DrizzleUnitOfWork --> AuditActorSource
+  AuditService --> Repositories
 ```
 
 ### Principios aplicados
@@ -404,7 +431,7 @@ Sin framework de inyección de dependencias: `container.ts` construye todo a man
 
 1. Clase de dominio en `src/domain/` si hay reglas propias, con su test.
 2. Interfaz y clase `Drizzle*Repository` en `src/server/repositories/`, registrada en `Repositories`.
-3. Servicio en `src/server/services/` que recibe `Repositories` (y `UnitOfWork` si escribe en varias tablas).
+3. Servicio en `src/server/services/` que recibe `Repositories` y `UnitOfWork`. Toda escritura va dentro de `uow.run()`, aunque sea una sola tabla: así la auditoría registra al usuario.
 4. Registrarlo en `buildContainer()`.
 5. Route handler: `api(async (req) => { await requireRole(...); schema.parse(...); return NextResponse.json(await getContainer().x.y()) })`.
 
