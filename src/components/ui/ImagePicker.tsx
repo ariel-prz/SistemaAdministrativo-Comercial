@@ -9,10 +9,12 @@ export function ImagePicker({
   value,
   onChange,
   folder = "productos",
+  label = "Foto",
 }: {
   value: string | null;
   onChange: (url: string | null) => void;
   folder?: "productos" | "promociones";
+  label?: string;
 }) {
   const input = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
@@ -34,7 +36,7 @@ export function ImagePicker({
 
   return (
     <div className="space-y-1.5">
-      <span className="block text-sm font-semibold text-cafe-700">Foto</span>
+      <span className="block text-sm font-semibold text-cafe-700">{label}</span>
       <div
         onDragOver={(e) => {
           e.preventDefault();

@@ -1,6 +1,7 @@
 import Image from "next/image";
 import Link from "next/link";
-import { ProductCard } from "@/components/site/ProductCard";
+import { ProductCard, toPublicProduct } from "@/components/site/ProductCard";
+import { Slug } from "@/domain";
 import { PromoCard } from "@/components/site/PromoCard";
 import { buttonClass } from "@/components/ui/Button";
 import { BUSINESS } from "@/lib/business";
@@ -30,7 +31,9 @@ const jsonLd = {
 
 export default async function Home() {
   const { catalog, promotions } = getContainer();
-  const [featured, promos] = await Promise.all([catalog.listFeatured(), promotions.listCurrent()]);
+  const [featured, promos, active] = await Promise.all([catalog.listFeatured(), promotions.listCurrent(), catalog.listActive()]);
+  // Los slugs se asignan sobre todo el menú activo, igual que en /menu y /menu/[slug].
+  const slugs = Slug.assign(active);
 
   return (
     <>
@@ -84,7 +87,7 @@ export default async function Home() {
           <ul className="mt-6 grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
             {featured.slice(0, 8).map((p) => (
               <li key={p.id}>
-                <ProductCard p={{ id: p.id, name: p.name, description: p.description, priceCents: p.price.cents, imageUrl: p.imageUrl, layerColor: p.layerColor }} />
+                <ProductCard p={toPublicProduct(p, slugs.get(p.id))} />
               </li>
             ))}
           </ul>

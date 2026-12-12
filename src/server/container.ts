@@ -14,6 +14,7 @@ import {
   DashboardService,
   InventoryService,
   InvoiceService,
+  ProductPageService,
   PromotionService,
   SaleService,
   SettingsService,
@@ -35,6 +36,7 @@ export function buildContainer(database: Db) {
     invoices: new InvoiceService(repos, uow, settings),
     dashboard: new DashboardService(repos),
     promotions: new PromotionService(repos),
+    productPages: new ProductPageService(repos),
     audit: new AuditService(repos),
   };
 }
