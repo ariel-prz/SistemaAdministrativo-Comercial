@@ -1,5 +1,6 @@
 import type { CategoryKind } from "@/db/schema";
 import { ConflictError, NotFoundError, Product, Recipe, ValidationError, type Ingredient } from "@/domain";
+import { isPackaging } from "@/lib/ingredients";
 import type { ProductInput, ProductMediaInput, Repositories, UnitOfWork } from "../repositories";
 
 /** Catálogo: productos, categorías y recetas. */
@@ -12,6 +13,23 @@ export class CatalogService {
   /** Lo que ve el sitio público y el POS: solo productos activos. */
   listActive(kind?: CategoryKind) {
     return this.repos.products.list({ onlyActive: true, kind });
+  }
+
+  /** Productos activos junto con los nombres de los ingredientes comestibles de su receta. */
+  async listWithIngredients(kinds?: CategoryKind[]): Promise<{ product: Product; ingredients: string[] }[]> {
+    const all = await this.repos.products.list({ onlyActive: true });
+    const products = kinds ? all.filter((p) => p.categoryKind && kinds.includes(p.categoryKind)) : all;
+    const recipes = await this.repos.recipes.findByProducts(products.map((p) => p.id));
+    const supplyIds = [...new Set([...recipes.values()].flatMap((r) => r.ingredients.map((i) => i.supplyId)))];
+    const supplies = await this.repos.supplies.findManyByIds(supplyIds);
+    const byId = new Map(supplies.map((s) => [s.id, s.name]));
+    return products.map((product) => {
+      const recipe = recipes.get(product.id);
+      const ingredients = (recipe?.ingredients ?? [])
+        .map((i) => byId.get(i.supplyId))
+        .filter((name): name is string => Boolean(name) && !isPackaging(name!));
+      return { product, ingredients };
+    });
   }
 
   listFeatured() {
