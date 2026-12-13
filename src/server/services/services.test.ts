@@ -11,7 +11,7 @@ import { drizzle } from "drizzle-orm/libsql";
 import { migrate } from "drizzle-orm/libsql/migrator";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import * as s from "@/db/schema";
-import { InsufficientStockError, PaymentRejectedError, ConflictError } from "@/domain";
+import { CashRegisterClosedError, CashSessionAlreadyOpenError, ConflictError, InsufficientStockError, PaymentRejectedError, ValidationError } from "@/domain";
 import type { Container } from "../container";
 import { DrizzleUnitOfWork, type UnitOfWork } from "../repositories";
 import { SaleService } from "./SaleService";
@@ -43,6 +43,7 @@ beforeAll(async () => {
   const p2 = await app.catalog.create({ categoryId: cat.id, name: "Cono doble", priceCents: 250 });
   await app.catalog.setRecipe(p1.id, [{ supplyId: mora.id, qty: 100 }, { supplyId: cono.id, qty: 1 }]);
   await app.catalog.setRecipe(p2.id, [{ supplyId: mora.id, qty: 200 }, { supplyId: cono.id, qty: 1 }]);
+  await app.cash.open({ userId: u.id });
   Object.assign(ids, { user: u.id, cono: p1.id, copa: p2.id, mora: mora.id, cono_supply: cono.id });
 });
 
@@ -234,5 +235,147 @@ describe("ProductPageService (páginas públicas de producto)", () => {
     await expect(app.catalog.removeMedia(ids.cono, foto.id)).rejects.toThrow(/no existe/);
     await app.catalog.removeMedia(ids.copa, foto.id);
     expect((await app.catalog.listMedia(ids.copa)).map((m) => m.id)).toEqual([video.id]);
+  });
+});
+
+describe("CashSessionService (apertura y cierre de caja)", () => {
+  it("arqueo: fondo + efectivo − vueltos; tarjeta y transferencia aparte; anuladas fuera; cierre congelado", async () => {
+    // Cierra el turno que abrió beforeAll, contando justo lo esperado.
+    const prev = (await app.cash.current())!;
+    const closedPrev = await app.cash.close({ userId: ids.user, countedCashCents: prev.summary.expectedCash.cents });
+    expect(closedPrev.frozen?.differenceCents).toBe(0);
+    expect(await app.cash.current()).toBeNull();
+
+    // Sin caja abierta no se vende y no se registra ningún intento de pago.
+    const attemptsBefore = (await db.select().from(s.paymentAttempts)).length;
+    const closedErr = await app.sales
+      .checkout({ userId: ids.user, items: [{ productId: ids.cono, qty: 1 }], payment: { method: "efectivo", tenderedCents: 500 } })
+      .catch((e) => e);
+    expect(closedErr).toBeInstanceOf(CashRegisterClosedError);
+    expect(closedErr.status).toBe(409);
+    expect((await db.select().from(s.paymentAttempts)).length).toBe(attemptsBefore);
+
+    // Cerrar sin turno abierto: 409.
+    await expect(app.cash.close({ userId: ids.user, countedCashCents: 0 })).rejects.toBeInstanceOf(CashRegisterClosedError);
+
+    // Abre con $50 en vez de los $100 por defecto; no se puede abrir otra.
+    const opened = await app.cash.open({ userId: ids.user, openingFloatCents: 5_000 });
+    expect(opened.openingFloat.cents).toBe(5_000);
+    await expect(app.cash.open({ userId: ids.user })).rejects.toBeInstanceOf(CashSessionAlreadyOpenError);
+
+    const sell = (payment: Parameters<typeof app.sales.checkout>[0]["payment"]) =>
+      app.sales.checkout({ userId: ids.user, items: [{ productId: ids.cono, qty: 1 }], payment });
+    await sell({ method: "efectivo", tenderedCents: 1_000 }); // 1,50; vuelto 8,50
+    await sell({ method: "efectivo", tenderedCents: 150 }); // exacto
+    await sell({ method: "tarjeta", cardLast4: "4242" });
+    await sell({ method: "transferencia", reference: "123456" });
+    const voided = await sell({ method: "efectivo", tenderedCents: 200 });
+    await app.invoices.void(voided.invoice.id, "Prueba de arqueo", ids.user);
+
+    const live = (await app.cash.current())!;
+    expect(live.session.id).toBe(opened.id);
+    expect(live.summary.salesCount).toBe(4);
+    expect(live.summary.cashTendered.cents).toBe(1_150);
+    expect(live.summary.changeGiven.cents).toBe(850);
+    expect(live.summary.cashNet.cents).toBe(300);
+    expect(live.summary.card.cents).toBe(150);
+    expect(live.summary.transfer.cents).toBe(150);
+    expect(live.summary.expectedCash.cents).toBe(5_300);
+
+    // Faltan 0,25 en el conteo.
+    const closed = await app.cash.close({ userId: ids.user, countedCashCents: 5_275, note: "  Faltó una moneda  " });
+    expect(closed.status).toBe("cerrada");
+    expect(closed.note).toBe("Faltó una moneda");
+    expect(closed.frozen).toMatchObject({ salesCount: 4, differenceCents: -25 });
+    expect(closed.frozen?.expectedCash.cents).toBe(5_300);
+    expect(closed.frozen?.counted.cents).toBe(5_275);
+
+    // La base no deja editar ni borrar un turno cerrado.
+    await expect(db.update(s.cashSessions).set({ countedCashCents: 5_300 }).where(eq(s.cashSessions.id, closed.id))).rejects.toThrow();
+    await expect(db.delete(s.cashSessions).where(eq(s.cashSessions.id, closed.id))).rejects.toThrow();
+
+    // Cada venta queda ligada a su turno y el historial trae ambos turnos.
+    const linked = await db.select().from(s.sales).where(eq(s.sales.cashSessionId, closed.id));
+    expect(linked).toHaveLength(5);
+    const history = await app.cash.listRecent();
+    expect(history.map((h) => h.id).slice(0, 2)).toEqual([closed.id, closedPrev.id]);
+  });
+
+  it("la base impide dos turnos abiertos a la vez (índice único parcial)", async () => {
+    await app.cash.open({ userId: ids.user });
+    await expect(
+      db.insert(s.cashSessions).values({ openedBy: ids.user, openedAt: new Date(), openingFloatCents: 0 }),
+    ).rejects.toThrow();
+  });
+});
+
+describe("LedgerService (contabilidad: efectivo y banco)", () => {
+  it("saldos, pagos desde el cajón, ventas al cierre, transferencias y correcciones", async () => {
+    // Viene del test anterior una caja abierta con $100 y sin ventas; los cierres previos ya dejaron saldo.
+    const b0 = (await app.ledger.overview()).balances;
+    const bal = (efectivo: number, banco: number) => ({ efectivo: b0.efectivo + efectivo, banco: b0.banco + banco });
+    await db.update(s.supplies).set({ stockQty: 100_000 }); // los tests anteriores agotaron insumos
+
+    await app.ledger.record({ kind: "saldo_inicial", account: "efectivo", amountCents: 20_000, description: "Efectivo al iniciar el sistema", userId: ids.user });
+    await app.ledger.record({ kind: "saldo_inicial", account: "banco", amountCents: 150_000, description: "Saldo en Banco Pichincha", userId: ids.user });
+
+    await app.sales.checkout({ userId: ids.user, items: [{ productId: ids.cono, qty: 2 }], payment: { method: "efectivo", tenderedCents: 500 } }); // 3,00
+    await app.sales.checkout({ userId: ids.user, items: [{ productId: ids.copa, qty: 1 }], payment: { method: "tarjeta", cardLast4: "4242" } }); // 2,50
+
+    // Pago al proveedor con plata del cajón: baja lo que debería haber.
+    await app.ledger.record({ kind: "pago_proveedor", account: "efectivo", amountCents: 1_200, description: "Hielo", fromDrawer: true, userId: ids.user });
+    const live = (await app.cash.current())!;
+    expect(live.summary.drawerMovementsCents).toBe(-1_200);
+    expect(live.summary.expectedCash.cents).toBe(10_000 + 300 - 1_200);
+
+    // Una salida mayor a lo que hay en el cajón se rechaza y no deja rastro.
+    const before = (await app.ledger.overview()).entries.length;
+    await expect(
+      app.ledger.record({ kind: "pago_proveedor", account: "efectivo", amountCents: 50_000, description: "Demasiado", fromDrawer: true, userId: ids.user }),
+    ).rejects.toBeInstanceOf(ValidationError);
+    expect((await app.ledger.overview()).entries.length).toBe(before);
+    // Banco no pasa por el cajón.
+    await expect(
+      app.ledger.record({ kind: "impuesto", account: "banco", amountCents: 100, description: "IVA", fromDrawer: true, userId: ids.user }),
+    ).rejects.toBeInstanceOf(ValidationError);
+
+    // Cierre con faltante de 0,50: entran ventas (efectivo y banco) y la diferencia.
+    const closed = await app.cash.close({ userId: ids.user, countedCashCents: 9_050 });
+    expect(closed.frozen?.drawerMovementsCents).toBe(-1_200);
+    expect(closed.frozen?.differenceCents).toBe(-50);
+    const afterClose = await app.ledger.overview();
+    const fromClose = afterClose.entries.filter((e) => e.props.cashSessionId === closed.id && ["ventas", "diferencia_caja"].includes(e.props.kind));
+    expect(fromClose.map((e) => [e.props.account, e.props.kind, e.props.amountCents]).sort()).toEqual(
+      [["banco", "ventas", 250], ["efectivo", "diferencia_caja", -50], ["efectivo", "ventas", 300]].sort(),
+    );
+    expect(afterClose.balances).toEqual(bal(20_000 - 1_200 + 300 - 50, 150_000 + 250));
+
+    // Impuesto desde el banco y depósito del efectivo al banco.
+    await app.ledger.record({ kind: "impuesto", account: "banco", amountCents: 3_000, description: "IVA de noviembre", date: "2026-12-01", userId: ids.user });
+    const [outId] = await app.ledger.record({ kind: "transferencia", from: "efectivo", amountCents: 5_000, description: "Depósito", userId: ids.user });
+    let o = await app.ledger.overview();
+    expect(o.balances).toEqual(bal(19_050 - 5_000, 150_250 - 3_000 + 5_000));
+    expect(o.entries.find((e) => e.props.kind === "impuesto")!.props.occurredAt.toISOString()).toBe("2026-12-01T17:00:00.000Z");
+
+    // Corregir la transferencia revierte sus dos filas; no se corrige dos veces ni se corrigen ventas.
+    const corr = await app.ledger.reverse(outId, "Depósito duplicado", ids.user);
+    expect(corr).toHaveLength(2);
+    o = await app.ledger.overview();
+    expect(o.balances).toEqual(bal(19_050, 147_250));
+    await expect(app.ledger.reverse(outId, "Otra vez", ids.user)).rejects.toBeInstanceOf(ConflictError);
+    const sale = o.entries.find((e) => e.props.kind === "ventas")!;
+    await expect(app.ledger.reverse(sale.id, "No se puede", ids.user)).rejects.toBeInstanceOf(ValidationError);
+    await expect(app.ledger.reverse(corr[0], "Corregir corrección", ids.user)).rejects.toBeInstanceOf(ValidationError);
+
+    // Fechas futuras no; el libro no se edita ni se borra.
+    await expect(
+      app.ledger.record({ kind: "ingreso_adicional", account: "banco", amountCents: 100, description: "Futuro", date: "2099-01-01", userId: ids.user }),
+    ).rejects.toBeInstanceOf(ValidationError);
+    await expect(db.update(s.ledgerEntries).set({ amountCents: 1 }).where(eq(s.ledgerEntries.id, outId))).rejects.toThrow();
+    await expect(db.delete(s.ledgerEntries).where(eq(s.ledgerEntries.id, outId))).rejects.toThrow();
+
+    // Totales del período por tipo.
+    const pagos = o.totals.find((t) => t.kind === "pago_proveedor" && t.account === "efectivo");
+    expect(pagos?.cents).toBe(-1_200);
   });
 });

@@ -1,6 +1,7 @@
 "use client";
 
 import Image from "next/image";
+import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ConeIcon } from "@/components/icons/ConeIcon";
 import { Button } from "@/components/ui/Button";
@@ -8,6 +9,8 @@ import { cn } from "@/components/ui/cn";
 import { Modal } from "@/components/ui/Modal";
 import { ApiError, apiFetch } from "@/lib/api-client";
 import { formatUSD } from "@/server/money";
+import { OpenCashForm } from "./caja/OpenCashForm";
+import { formatTime, type CurrentCash } from "./caja/types";
 import { PaymentPanel } from "./PaymentPanel";
 import { Receipt } from "./Receipt";
 import type { CartItem, CheckoutResult, PaymentInput, PosCategory, PosProduct, Quote, Shortage } from "./types";
@@ -29,6 +32,21 @@ export function PosTerminal() {
   const [result, setResult] = useState<CheckoutResult | null>(null);
   const [bump, setBump] = useState<number | null>(null);
   const quoteSeq = useRef(0);
+  // Sin caja abierta no se vende: undefined = cargando.
+  const [cash, setCash] = useState<CurrentCash | undefined>(undefined);
+
+  const loadCash = useCallback(async () => {
+    try {
+      setCash(await apiFetch<CurrentCash>("/api/cash-sessions/current"));
+    } catch (e) {
+      setLoadError(e instanceof ApiError ? e.message : "No se pudo consultar la caja");
+    }
+  }, []);
+
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    void loadCash();
+  }, [loadCash]);
 
   const load = useCallback(async () => {
     try {
@@ -108,6 +126,11 @@ export function PosTerminal() {
         setShortages(((e.details as { shortages?: Shortage[] })?.shortages ?? []) as Shortage[]);
         setStage("cart");
       }
+      if (e instanceof ApiError && e.code === "caja_cerrada") {
+        // Alguien cerró la caja: el carrito se conserva y se pide abrirla de nuevo.
+        setStage("cart");
+        void loadCash();
+      }
       setPayError(e instanceof ApiError ? e.message : "No se pudo procesar el pago");
     } finally {
       setPaying(false);
@@ -124,11 +147,30 @@ export function PosTerminal() {
   const total = quote?.totals.totalCents ?? localGross;
   const canPay = cart.length > 0 && quote !== null && !quoteError;
 
+  if (cash && !cash.session) {
+    return (
+      <div className="mx-auto max-w-xl space-y-4 py-6">
+        <h1 className="text-3xl font-semibold">Punto de venta</h1>
+        <OpenCashForm compact defaultFloatCents={cash.defaultOpeningFloatCents} onOpened={(session) => setCash({ ...cash, session })} />
+      </div>
+    );
+  }
+
   return (
     <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_24rem] xl:grid-cols-[minmax(0,1fr)_26rem]">
       <section aria-label="Productos" className="min-w-0">
         <div className="flex items-center justify-between gap-4">
           <h1 className="text-3xl font-semibold">Punto de venta</h1>
+          {cash?.session && (
+            <Link
+              href="/pos/caja"
+              className="flex items-center gap-2 rounded-full bg-white px-4 py-2 text-sm font-semibold text-cafe-700 ring-1 ring-cafe-100 hover:bg-rosa-50"
+            >
+              <span className="size-2 rounded-full bg-emerald-500" aria-hidden />
+              Caja abierta · {formatTime(cash.session.openedAt)}
+              <span className="text-rosa-600">Cerrar caja</span>
+            </Link>
+          )}
         </div>
         <div role="tablist" aria-label="Categorías" className="mt-4 flex gap-2 overflow-x-auto pb-1">
           {[{ id: "all" as const, name: "Todos" }, ...categories].map((c) => (

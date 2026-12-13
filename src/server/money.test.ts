@@ -108,13 +108,14 @@ describe("parseToCents", () => {
     ["0.05", 5],
     ["$ 1.234,56", 123456],
     ["1,234.56", 123456],
-    ["1.234", 123400],
+    ["1.234,00", 123400],
+    ["1.234.567", 123456700],
     [",99", 99],
   ])("%s -> %i", (input, cents) => {
     expect(parseToCents(input)).toBe(cents);
   });
 
-  it.each(["", "abc", "-1", "1.2.3,456", "1e3"])("rechaza %j", (input) => {
+  it.each(["", "abc", "-1", "1.2.3,456", "1e3", "3,755", "3.755", "1.234", "2,505"])("rechaza %j", (input) => {
     expect(() => parseToCents(input)).toThrow(MoneyError);
   });
 });

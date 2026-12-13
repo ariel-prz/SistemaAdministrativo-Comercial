@@ -29,6 +29,13 @@
       "when": 1797062479449,
       "tag": "0003_product_media",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "6",
+      "when": 1797114007174,
+      "tag": "0004_caja_contabilidad",
+      "breakpoints": true
     }
   ]
 }

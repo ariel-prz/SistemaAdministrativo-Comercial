@@ -11,10 +11,14 @@ function isActive(pathname: string, href: string) {
 
 export function PanelNav({ items, readOnly }: { items: NavItem[]; readOnly: string[] }) {
   const pathname = usePathname();
+  // Solo se marca la entrada más específica (/pos/caja no marca también /pos).
+  const current = items
+    .filter((i) => isActive(pathname, i.href))
+    .sort((a, b) => b.href.length - a.href.length)[0]?.href;
   return (
     <nav aria-label="Secciones" className="flex gap-1 overflow-x-auto lg:flex-col lg:overflow-visible">
       {items.map((item) => {
-        const active = isActive(pathname, item.href);
+        const active = item.href === current;
         return (
           <Link
             key={item.href}

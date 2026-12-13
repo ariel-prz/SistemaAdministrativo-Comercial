@@ -9,9 +9,11 @@ export type NavItem = { href: string; label: string; roles: readonly Role[]; rea
 export const NAV_ITEMS: readonly NavItem[] = [
   { href: "/admin", label: "Panel", roles: ["admin"] },
   { href: "/pos", label: "Punto de venta", roles: ["admin", "cajero"] },
+  { href: "/pos/caja", label: "Caja", roles: ["admin", "cajero"] },
   { href: "/admin/catalogo", label: "Catálogo", roles: ["admin", "cajero"] },
   { href: "/admin/inventario", label: "Inventario", roles: ["admin", "cajero"], readOnlyFor: ["cajero"] },
   { href: "/admin/facturas", label: "Facturas", roles: ["admin", "cajero"], readOnlyFor: ["cajero"] },
+  { href: "/admin/contabilidad", label: "Contabilidad", roles: ["admin"] },
   { href: "/admin/promociones", label: "Promociones", roles: ["admin"] },
   { href: "/admin/ajustes", label: "Ajustes", roles: ["admin"] },
   { href: "/admin/auditoria", label: "Auditoría", roles: ["admin"] },

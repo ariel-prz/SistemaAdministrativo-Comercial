@@ -87,7 +87,9 @@ export function cashChange(totalCents: number, tenderedCents: number): number {
 
 /**
  * Convierte texto de un formulario a centavos sin pasar por float.
- * Acepta "2", "2.5", "2,50", "$ 1.234,56", "1,234.56".
+ * Acepta "2", "2.5", "2,50", "$ 1.234,56", "1,234.56", "1.234.567".
+ * Rechaza un único separador seguido de 3 dígitos ("3,755", "1.234"): es ambiguo y casi
+ * siempre es un dígito de más en los decimales, no un separador de miles.
  */
 export function parseToCents(input: string): number {
   const s = input.trim().replace(/^\$\s*/, "").replace(/\s/g, "");
@@ -99,6 +101,10 @@ export function parseToCents(input: string): number {
   if (lastSep !== -1 && s.length - lastSep - 1 <= 2) {
     intPart = s.slice(0, lastSep);
     fracPart = s.slice(lastSep + 1);
+  }
+  // "3,755": ¿3,75 con un 5 de más o tres mil? No se adivina.
+  if (fracPart === "" && /^\d{1,3}[.,]\d{3}$/.test(s)) {
+    throw new MoneyError(`Usa máximo 2 decimales: "${input}"`);
   }
   // Si hay separadores de miles, deben agrupar de 3 en 3.
   if (/[.,]/.test(intPart) && !/^\d{1,3}([.,]\d{3})+$/.test(intPart)) {

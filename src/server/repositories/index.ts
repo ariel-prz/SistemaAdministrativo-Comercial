@@ -1,6 +1,8 @@
 import type { Db } from "@/db/client";
 import { clearAuditContext, writeAuditContext, type AuditActorSource } from "./AuditContext";
 import { DrizzleAuditRepository, type AuditRepository } from "./AuditRepository";
+import { DrizzleCashSessionRepository, type CashSessionRepository } from "./CashSessionRepository";
+import { DrizzleLedgerRepository, type LedgerRepository } from "./LedgerRepository";
 import { DrizzleCategoryRepository, type CategoryRepository } from "./CategoryRepository";
 import { DrizzleCustomerRepository, type CustomerRepository } from "./CustomerRepository";
 import { DrizzleDashboardRepository, type DashboardRepository } from "./DashboardRepository";
@@ -34,6 +36,8 @@ export interface Repositories {
   users: UserRepository;
   promotions: PromotionRepository;
   audit: AuditRepository;
+  cashSessions: CashSessionRepository;
+  ledger: LedgerRepository;
 }
 
 export function createRepositories(executor: Executor): Repositories {
@@ -53,6 +57,8 @@ export function createRepositories(executor: Executor): Repositories {
     users: new DrizzleUserRepository(executor),
     promotions: new DrizzlePromotionRepository(executor),
     audit: new DrizzleAuditRepository(executor),
+    cashSessions: new DrizzleCashSessionRepository(executor),
+    ledger: new DrizzleLedgerRepository(executor),
   };
 }
 
@@ -94,7 +100,9 @@ export class DrizzleUnitOfWork implements UnitOfWork {
 export type { Executor } from "./DrizzleRepository";
 export * from "./AuditContext";
 export * from "./AuditRepository";
+export * from "./CashSessionRepository";
 export * from "./CategoryRepository";
+export * from "./LedgerRepository";
 export * from "./CustomerRepository";
 export * from "./DashboardRepository";
 export * from "./InvoiceRepository";
