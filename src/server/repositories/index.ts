@@ -3,6 +3,7 @@ import { clearAuditContext, writeAuditContext, type AuditActorSource } from "./A
 import { DrizzleAuditRepository, type AuditRepository } from "./AuditRepository";
 import { DrizzleCashSessionRepository, type CashSessionRepository } from "./CashSessionRepository";
 import { DrizzleLedgerRepository, type LedgerRepository } from "./LedgerRepository";
+import { DrizzleKitchenRepository, type KitchenRepository } from "./KitchenRepository";
 import { DrizzleCategoryRepository, type CategoryRepository } from "./CategoryRepository";
 import { DrizzleCustomerRepository, type CustomerRepository } from "./CustomerRepository";
 import { DrizzleDashboardRepository, type DashboardRepository } from "./DashboardRepository";
@@ -38,6 +39,7 @@ export interface Repositories {
   audit: AuditRepository;
   cashSessions: CashSessionRepository;
   ledger: LedgerRepository;
+  kitchen: KitchenRepository;
 }
 
 export function createRepositories(executor: Executor): Repositories {
@@ -59,6 +61,7 @@ export function createRepositories(executor: Executor): Repositories {
     audit: new DrizzleAuditRepository(executor),
     cashSessions: new DrizzleCashSessionRepository(executor),
     ledger: new DrizzleLedgerRepository(executor),
+    kitchen: new DrizzleKitchenRepository(executor),
   };
 }
 
@@ -116,3 +119,4 @@ export * from "./SettingsRepository";
 export * from "./StockMovementRepository";
 export * from "./SupplyRepository";
 export * from "./UserRepository";
+export * from "./KitchenRepository";

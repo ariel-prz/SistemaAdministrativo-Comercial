@@ -1,7 +1,7 @@
 /**
  * Convierte objetos de dominio en JSON para la API. Todo importe viaja en centavos (*Cents).
  */
-import type { CartLine, CashSession, LedgerEntry, PaymentResult, SaleTotals } from "@/domain";
+import type { CartLine, CashSession, KitchenOrder, LedgerEntry, PaymentResult, SaleTotals } from "@/domain";
 import type { CheckoutReceipt } from "./services";
 
 export function totalsDTO(t: SaleTotals) {
@@ -107,5 +107,18 @@ export function ledgerEntryDTO(e: LedgerEntry) {
     reversible: e.isReversible && !e.isReversed,
     userName: p.userName,
     createdAt: p.createdAt.toISOString(),
+  };
+}
+
+export function kitchenOrderDTO(o: KitchenOrder) {
+  const p = o.props;
+  return {
+    saleId: p.saleId,
+    status: p.status,
+    paidAt: p.paidAt.toISOString(),
+    customerName: p.customerName,
+    items: p.items,
+    startedAt: p.startedAt?.toISOString() ?? null,
+    dispatchedAt: p.dispatchedAt?.toISOString() ?? null,
   };
 }

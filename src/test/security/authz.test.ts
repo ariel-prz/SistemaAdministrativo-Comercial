@@ -79,6 +79,8 @@ const CASES: Case[] = [
     body: () => ({ kind: "ingreso_adicional", account: "banco", amountCents: 100, description: "Prueba de matriz" }),
   },
   { route: "ledger/[id]/reverse", method: "POST", access: "admin", id: () => 999_999, body: () => ({ reason: "Prueba de matriz" }) },
+  { route: "kitchen", method: "GET", access: "staff" },
+  { route: "kitchen/[id]/advance", method: "POST", access: "staff", id: () => 999_999, body: () => ({ from: "recibido" }) },
   { route: "audit", method: "GET", access: "admin" },
   { route: "audit/reconciliation", method: "GET", access: "admin" },
   { route: "upload", method: "POST", access: "admin" },

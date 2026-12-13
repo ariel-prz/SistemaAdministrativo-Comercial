@@ -44,6 +44,7 @@ async function main() {
         s.stockMovements,
         s.paymentAttempts,
         s.invoices,
+        s.kitchenOrders,
         s.saleItems,
         s.sales,
         s.ledgerEntries,

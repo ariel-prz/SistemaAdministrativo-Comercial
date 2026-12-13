@@ -29,6 +29,8 @@ export const PAYMENT_METHODS = ["efectivo", "tarjeta", "transferencia"] as const
 export const PAYMENT_STATUSES = ["aprobado", "rechazado"] as const;
 export const MEDIA_KINDS = ["imagen", "video"] as const;
 export const CASH_SESSION_STATUSES = ["abierta", "cerrada"] as const;
+/** Avance de un pedido en cocina, solo hacia adelante. */
+export const KITCHEN_STATUSES = ["recibido", "en_preparacion", "despachado"] as const;
 export const LEDGER_ACCOUNTS = ["efectivo", "banco"] as const;
 export const LEDGER_KINDS = [
   "saldo_inicial",
@@ -50,6 +52,7 @@ export type PaymentMethod = (typeof PAYMENT_METHODS)[number];
 export type PaymentStatus = (typeof PAYMENT_STATUSES)[number];
 export type MediaKind = (typeof MEDIA_KINDS)[number];
 export type CashSessionStatus = (typeof CASH_SESSION_STATUSES)[number];
+export type KitchenStatus = (typeof KITCHEN_STATUSES)[number];
 export type LedgerAccount = (typeof LEDGER_ACCOUNTS)[number];
 export type LedgerKind = (typeof LEDGER_KINDS)[number];
 
@@ -408,6 +411,31 @@ export const cashSessions = sqliteTable(
       "cash_sessions_closed_check",
       sql`(${t.status} = 'abierta' and ${t.closedAt} is null) or (${t.status} = 'cerrada' and ${t.closedAt} is not null and ${t.countedCashCents} >= 0 and ${t.differenceCents} = ${t.countedCashCents} - ${t.expectedCashCents})`,
     ),
+  ],
+);
+
+/**
+ * Estado en cocina de una venta pagada. Una venta sin fila aquí está "recibido":
+ * así el checkout no cambia y una venta hecha con código anterior también llega a cocina.
+ * La fila se crea al primer avance. No se audita: no mueve dinero ni stock.
+ */
+export const kitchenOrders = sqliteTable(
+  "kitchen_orders",
+  {
+    saleId: integer("sale_id")
+      .primaryKey()
+      .references(() => sales.id),
+    status: text("status", { enum: KITCHEN_STATUSES }).notNull(),
+    startedAt: integer("started_at", { mode: "timestamp_ms" }),
+    dispatchedAt: integer("dispatched_at", { mode: "timestamp_ms" }),
+    updatedBy: integer("updated_by")
+      .notNull()
+      .references(() => users.id),
+    updatedAt: integer("updated_at", { mode: "timestamp_ms" }).notNull(),
+  },
+  (t) => [
+    check("kitchen_orders_status_check", sql`${t.status} in (${inList(KITCHEN_STATUSES)})`),
+    index("kitchen_orders_status_idx").on(t.status),
   ],
 );
 

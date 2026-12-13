@@ -379,3 +379,50 @@ describe("LedgerService (contabilidad: efectivo y banco)", () => {
     expect(pagos?.cents).toBe(-1_200);
   });
 });
+
+describe("KitchenService (pantalla de cocina)", () => {
+  beforeAll(async () => {
+    // Las pruebas de contabilidad cierran la caja; sin caja abierta no hay checkout.
+    if (!(await app.cash.current())) await app.cash.open({ userId: ids.user });
+  });
+
+  it("la venta pagada llega como recibido y avanza solo hacia adelante", async () => {
+    const r = await app.sales.checkout({
+      userId: ids.user,
+      items: [{ productId: ids.cono, qty: 2 }],
+      payment: { method: "tarjeta", cardLast4: "4242" },
+    });
+    const find = async () => (await app.kitchen.today()).find((o) => o.saleId === r.saleId);
+    const order = await find();
+    expect(order?.status).toBe("recibido");
+    expect(order?.props.items).toEqual([{ name: "Cono simple", qty: 2 }]);
+    expect(order?.props.customerName).toBeNull();
+
+    expect(await app.kitchen.advance({ saleId: r.saleId, from: "recibido", userId: ids.user })).toBe("en_preparacion");
+    // Otra pantalla todavía veía "recibido": conflicto, no salta pasos.
+    await expect(app.kitchen.advance({ saleId: r.saleId, from: "recibido", userId: ids.user })).rejects.toMatchObject({
+      status: 409,
+      code: "estado_cocina_cambio",
+      current: "en_preparacion",
+    });
+    expect(await app.kitchen.advance({ saleId: r.saleId, from: "en_preparacion", userId: ids.user })).toBe("despachado");
+    await expect(app.kitchen.advance({ saleId: r.saleId, from: "despachado", userId: ids.user })).rejects.toBeInstanceOf(ConflictError);
+
+    const done = await find();
+    expect(done?.status).toBe("despachado");
+    expect(done?.props.startedAt).toBeInstanceOf(Date);
+    expect(done?.props.dispatchedAt).toBeInstanceOf(Date);
+  });
+
+  it("una venta anulada sale de cocina y no se puede avanzar", async () => {
+    const r = await app.sales.checkout({
+      userId: ids.user,
+      items: [{ productId: ids.cono, qty: 1 }],
+      payment: { method: "efectivo", tenderedCents: 200 },
+    });
+    await app.invoices.void(r.invoice.id, "Pedido equivocado", ids.user);
+    expect((await app.kitchen.today()).some((o) => o.saleId === r.saleId)).toBe(false);
+    await expect(app.kitchen.advance({ saleId: r.saleId, from: "recibido", userId: ids.user })).rejects.toMatchObject({ status: 404 });
+    await expect(app.kitchen.advance({ saleId: 999_999, from: "recibido", userId: ids.user })).rejects.toMatchObject({ status: 404 });
+  });
+});

@@ -12,6 +12,7 @@ import {
   AuditService,
   CashSessionService,
   LedgerService,
+  KitchenService,
   CatalogService,
   DashboardService,
   InventoryService,
@@ -42,6 +43,7 @@ export function buildContainer(database: Db) {
     audit: new AuditService(repos),
     cash: new CashSessionService(repos, uow),
     ledger: new LedgerService(repos, uow),
+    kitchen: new KitchenService(repos, uow),
   };
 }
 
