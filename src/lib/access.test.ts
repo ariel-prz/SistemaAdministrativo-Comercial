@@ -9,6 +9,7 @@ describe("access", () => {
   it("cajero entra a POS, facturas, inventario y catálogo (solo precios), no al resto", () => {
     expect(canAccess("cajero", "/pos")).toBe(true);
     expect(canAccess("cajero", "/pos/caja")).toBe(true);
+    expect(canAccess("cajero", "/pos/cocina")).toBe(true);
     expect(canAccess("cajero", "/admin/contabilidad")).toBe(false);
     expect(canAccess("cajero", "/admin/facturas")).toBe(true);
     expect(canAccess("cajero", "/admin/facturas/12")).toBe(true);
@@ -29,7 +30,7 @@ describe("access", () => {
   });
 
   it("menú del cajero", () => {
-    expect(navFor("cajero").map((i) => i.href)).toEqual(["/pos", "/pos/caja", "/admin/facturas", "/admin/catalogo", "/admin/inventario"]);
+    expect(navFor("cajero").map((i) => i.href)).toEqual(["/pos", "/pos/caja", "/pos/cocina", "/admin/facturas", "/admin/catalogo", "/admin/inventario"]);
   });
 
   it("safeNext bloquea redirecciones externas", () => {

@@ -9,3 +9,4 @@ export { ProductPageService, type ProductPage, type PublicIngredient } from "./P
 export { AuditService } from "./AuditService";
 export { LedgerService, type RecordMovementCommand } from "./LedgerService";
 export { CashSessionService, type OpenCashCommand, type CloseCashCommand } from "./CashSessionService";
+export { KitchenService, type AdvanceKitchenCommand } from "./KitchenService";

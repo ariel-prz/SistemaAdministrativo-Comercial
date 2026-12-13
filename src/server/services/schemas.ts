@@ -3,7 +3,7 @@
  * las reglas de negocio viven en las clases de dominio y los servicios.
  */
 import { z } from "zod";
-import { AUDIT_OPS, CATEGORY_KINDS, SUPPLY_UNITS } from "@/db/schema";
+import { AUDIT_OPS, CATEGORY_KINDS, KITCHEN_STATUSES, SUPPLY_UNITS } from "@/db/schema";
 
 // Topes de cordura: nada de esta heladería se acerca, y evitan desbordes y montos absurdos.
 const MAX_CENTS = 100_000_000; // USD 1 000 000
@@ -145,3 +145,6 @@ export const ledgerQuerySchema = z.object({
   account: ledgerAccount.optional(),
   limit: z.coerce.number().int().min(1).max(1000).optional(),
 });
+
+/** Avance en cocina: el estado que mostraba la pantalla. El servidor decide el siguiente. */
+export const kitchenAdvanceSchema = z.object({ from: z.enum(KITCHEN_STATUSES) }).strict();

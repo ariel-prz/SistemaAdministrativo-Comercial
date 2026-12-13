@@ -36,6 +36,13 @@
       "when": 1797114007174,
       "tag": "0004_caja_contabilidad",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "6",
+      "when": 1797140850514,
+      "tag": "0005_cocina",
+      "breakpoints": true
     }
   ]
 }

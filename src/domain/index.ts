@@ -35,3 +35,12 @@ export {
   type CashSessionCount,
   type CashSessionClosing,
 } from "./CashSession";
+export {
+  KitchenOrder,
+  KitchenStatusConflictError,
+  KITCHEN_FLOW,
+  KITCHEN_STATUS_LABELS,
+  type KitchenStatus,
+  type KitchenItem,
+  type KitchenOrderProps,
+} from "./KitchenOrder";
