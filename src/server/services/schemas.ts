@@ -148,3 +148,8 @@ export const ledgerQuerySchema = z.object({
 
 /** Avance en cocina: el estado que mostraba la pantalla. El servidor decide el siguiente. */
 export const kitchenAdvanceSchema = z.object({ from: z.enum(KITCHEN_STATUSES) }).strict();
+
+/** Meta del programa de puntos en centavos (USD 1 a USD 1 000). */
+export const loyaltyThresholdSchema = z.object({ thresholdCents: z.number().int().min(100).max(100_000) }).strict();
+export const loyaltyRedeemSchema = z.object({ customerId: id, note: z.string().trim().max(200).optional().nullable() }).strict();
+export const idNumberParam = z.string().regex(/^(\d{10}|\d{13})$/);

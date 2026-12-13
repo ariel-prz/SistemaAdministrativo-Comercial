@@ -11,7 +11,7 @@ import { drizzle } from "drizzle-orm/libsql";
 import { migrate } from "drizzle-orm/libsql/migrator";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import * as s from "@/db/schema";
-import { CashRegisterClosedError, CashSessionAlreadyOpenError, ConflictError, InsufficientStockError, PaymentRejectedError, ValidationError } from "@/domain";
+import { CashRegisterClosedError, CashSessionAlreadyOpenError, ConflictError, InsufficientStockError, NoRewardAvailableError, PaymentRejectedError, ValidationError } from "@/domain";
 import type { Container } from "../container";
 import { DrizzleUnitOfWork, type UnitOfWork } from "../repositories";
 import { SaleService } from "./SaleService";
@@ -449,5 +449,60 @@ describe("KitchenService (pantalla de cocina)", () => {
     const flipped = tb.code.slice(0, -2) + (tb.code.endsWith("AA") ? "BB" : "AA");
     await expect(app.kitchen.track(flipped)).rejects.toMatchObject({ status: 404 });
     await expect(app.kitchen.track("1")).rejects.toMatchObject({ status: 404 });
+  });
+});
+
+describe("LoyaltyService (programa de puntos)", () => {
+  const CLIENTE = "1700000001"; // cédula ficticia de prueba
+  const buy = (customer?: { idNumber: string; name: string }) =>
+    app.sales.checkout({
+      userId: ids.user,
+      items: [{ productId: ids.copa, qty: 1 }], // USD 2,50
+      payment: { method: "efectivo", tenderedCents: 250 },
+      ...(customer ? { customer } : {}),
+    });
+
+  it("solo cuentan facturas con cédula/RUC; al llegar a la meta hay un helado gratis", async () => {
+    await db.update(s.supplies).set({ stockQty: 100_000 });
+    await expect(app.loyalty.setThreshold(50)).rejects.toBeInstanceOf(ValidationError);
+    await app.loyalty.setThreshold(500);
+
+    expect(await app.loyalty.lookup(CLIENTE)).toBeNull();
+    await buy(); // Consumidor final: no suma a nadie
+    expect(await app.loyalty.lookup("9999999999")).toBeNull();
+
+    await buy({ idNumber: CLIENTE, name: "Cliente Prueba" });
+    let acc = (await app.loyalty.lookup(CLIENTE))!.toJSON();
+    expect(acc).toMatchObject({ spentCents: 250, invoiceCount: 1, earned: 0, available: 0, remainingCents: 250 });
+
+    await buy({ idNumber: CLIENTE, name: "Cliente Prueba" });
+    acc = (await app.loyalty.lookup(CLIENTE))!.toJSON();
+    expect(acc).toMatchObject({ spentCents: 500, invoiceCount: 2, earned: 1, available: 1, remainingCents: 500 });
+
+    const { accounts } = await app.loyalty.overview();
+    expect(accounts.map((a) => a.props.idNumber)).toContain(CLIENTE);
+    expect(accounts.map((a) => a.props.idNumber)).not.toContain("9999999999");
+  });
+
+  it("canjear descuenta el helado y no deja canjear dos veces", async () => {
+    const acc = (await app.loyalty.lookup(CLIENTE))!;
+    const after = await app.loyalty.redeem({ customerId: acc.props.customerId, userId: ids.user, note: "Copa en el local" });
+    expect(after.toJSON()).toMatchObject({ earned: 1, redeemed: 1, available: 0 });
+    await expect(app.loyalty.redeem({ customerId: acc.props.customerId, userId: ids.user })).rejects.toBeInstanceOf(NoRewardAvailableError);
+    const { redemptions } = await app.loyalty.overview();
+    expect(redemptions[0]).toMatchObject({ customerIdNumber: CLIENTE, thresholdCents: 500, note: "Copa en el local" });
+  });
+
+  it("una factura anulada deja de contar y lo disponible nunca es negativo", async () => {
+    const r = await buy({ idNumber: CLIENTE, name: "Cliente Prueba" });
+    expect((await app.loyalty.lookup(CLIENTE))!.toJSON().spentCents).toBe(750);
+    await app.invoices.void(r.invoice.id, "Prueba de puntos", ids.user);
+    await app.invoices.void((await db.select().from(s.invoices).where(eq(s.invoices.status, "pagada"))).at(-1)!.id, "Prueba de puntos", ids.user);
+    const acc = (await app.loyalty.lookup(CLIENTE))!.toJSON();
+    expect(acc).toMatchObject({ spentCents: 250, earned: 0, redeemed: 1, available: 0 });
+  });
+
+  it("cliente que no existe: 404 al canjear", async () => {
+    await expect(app.loyalty.redeem({ customerId: 999_999, userId: ids.user })).rejects.toMatchObject({ status: 404 });
   });
 });

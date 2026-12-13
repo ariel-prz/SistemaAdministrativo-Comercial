@@ -43,6 +43,13 @@
       "when": 1797140850514,
       "tag": "0005_cocina",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "6",
+      "when": 1797149128810,
+      "tag": "0006_puntos",
+      "breakpoints": true
     }
   ]
 }

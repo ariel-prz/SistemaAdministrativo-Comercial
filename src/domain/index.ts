@@ -45,3 +45,11 @@ export {
   type KitchenOrderProps,
   type OrderTracking,
 } from "./KitchenOrder";
+export {
+  LoyaltyAccount,
+  NoRewardAvailableError,
+  DEFAULT_LOYALTY_THRESHOLD_CENTS,
+  MIN_LOYALTY_THRESHOLD_CENTS,
+  MAX_LOYALTY_THRESHOLD_CENTS,
+  type LoyaltyAccountProps,
+} from "./Loyalty";

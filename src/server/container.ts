@@ -14,6 +14,7 @@ import {
   CashSessionService,
   LedgerService,
   KitchenService,
+  LoyaltyService,
   CatalogService,
   DashboardService,
   InventoryService,
@@ -45,6 +46,7 @@ export function buildContainer(database: Db, codec: TrackingCodec = TrackingCode
     cash: new CashSessionService(repos, uow),
     ledger: new LedgerService(repos, uow),
     kitchen: new KitchenService(repos, uow, undefined, undefined, codec),
+    loyalty: new LoyaltyService(repos, uow),
   };
 }
 

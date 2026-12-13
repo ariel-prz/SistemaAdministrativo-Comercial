@@ -35,6 +35,8 @@ const AUDITED_LATER: typeof AUDITED = [
   // 0004_caja_contabilidad
   { table: s.cashSessions, recordId: (r) => `${r}."id"` },
   { table: s.ledgerEntries, recordId: (r) => `${r}."id"` },
+  // 0006_puntos
+  { table: s.loyaltyRedemptions, recordId: (r) => `${r}."id"` },
 ];
 
 /** Columnas que nunca entran al rastro. */

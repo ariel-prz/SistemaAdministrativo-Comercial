@@ -138,6 +138,26 @@ export default function DulceHistoriaPage() {
       </div>
 
       <VisitSection />
+
+      <section aria-labelledby="cta-title" className="mx-auto max-w-6xl px-4 pt-14 sm:px-6">
+        <div className="grid items-center gap-6 rounded-[var(--radius-card)] bg-rosa-600 p-8 text-white sm:grid-cols-[1fr_auto] sm:p-10">
+          <div>
+            <h2 id="cta-title" className="text-3xl font-semibold text-white">Ven a conocer a Rosinelda</h2>
+            <p className="mt-2 max-w-xl text-white/90">
+              Desde {BUSINESS.since} te esperamos en {BUSINESS.street}, en el centro de {BUSINESS.city}. {BUSINESS.hours}: pasa por un
+              helado de fruta, una copa o un café, y sé parte de esta dulce historia.
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-3">
+            <a href={BUSINESS.mapsHref} target="_blank" rel="noopener noreferrer" className={buttonClass("secondary", "lg", "text-rosa-700")}>
+              Cómo llegar
+            </a>
+            <Link href="/menu" className="inline-flex h-12 items-center justify-center rounded-full px-6 text-base font-semibold text-white ring-1 ring-white/70 transition duration-150 hover:bg-white/10 active:scale-[0.98]">
+              Ver el menú
+            </Link>
+          </div>
+        </div>
+      </section>
     </>
   );
 }
