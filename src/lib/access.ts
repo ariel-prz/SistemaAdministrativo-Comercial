@@ -4,19 +4,30 @@
  */
 import type { Role } from "@/db/schema";
 
-export type NavItem = { href: string; label: string; roles: readonly Role[]; readOnlyFor?: readonly Role[] };
+export const NAV_GROUPS = ["Ventas", "Productos", "Administración"] as const;
+export type NavGroup = (typeof NAV_GROUPS)[number];
 
+export type NavItem = {
+  href: string;
+  label: string;
+  roles: readonly Role[];
+  readOnlyFor?: readonly Role[];
+  /** Sin grupo = va arriba, suelto (el Panel). */
+  group?: NavGroup;
+};
+
+// En el orden del menú: agrupado para que 10 opciones se lean como 3 temas.
 export const NAV_ITEMS: readonly NavItem[] = [
   { href: "/admin", label: "Panel", roles: ["admin"] },
-  { href: "/pos", label: "Punto de venta", roles: ["admin", "cajero"] },
-  { href: "/pos/caja", label: "Caja", roles: ["admin", "cajero"] },
-  { href: "/admin/catalogo", label: "Catálogo", roles: ["admin", "cajero"] },
-  { href: "/admin/inventario", label: "Inventario", roles: ["admin", "cajero"], readOnlyFor: ["cajero"] },
-  { href: "/admin/facturas", label: "Facturas", roles: ["admin", "cajero"], readOnlyFor: ["cajero"] },
-  { href: "/admin/contabilidad", label: "Contabilidad", roles: ["admin"] },
-  { href: "/admin/promociones", label: "Promociones", roles: ["admin"] },
-  { href: "/admin/ajustes", label: "Ajustes", roles: ["admin"] },
-  { href: "/admin/auditoria", label: "Auditoría", roles: ["admin"] },
+  { href: "/pos", label: "Punto de venta", roles: ["admin", "cajero"], group: "Ventas" },
+  { href: "/pos/caja", label: "Caja", roles: ["admin", "cajero"], group: "Ventas" },
+  { href: "/admin/facturas", label: "Facturas", roles: ["admin", "cajero"], readOnlyFor: ["cajero"], group: "Ventas" },
+  { href: "/admin/catalogo", label: "Catálogo", roles: ["admin", "cajero"], group: "Productos" },
+  { href: "/admin/inventario", label: "Inventario", roles: ["admin", "cajero"], readOnlyFor: ["cajero"], group: "Productos" },
+  { href: "/admin/promociones", label: "Promociones", roles: ["admin"], group: "Productos" },
+  { href: "/admin/contabilidad", label: "Contabilidad", roles: ["admin"], group: "Administración" },
+  { href: "/admin/auditoria", label: "Auditoría", roles: ["admin"], group: "Administración" },
+  { href: "/admin/ajustes", label: "Ajustes", roles: ["admin"], group: "Administración" },
 ];
 
 /** Pantalla de inicio de cada rol después del login. */

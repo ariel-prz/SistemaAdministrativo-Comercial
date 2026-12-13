@@ -239,7 +239,7 @@ export function PosTerminal() {
         </ul>
       </section>
 
-      <aside aria-label="Pedido" className="lg:sticky lg:top-6 lg:self-start">
+      <aside aria-label="Pedido" className="lg:sticky lg:top-20 lg:self-start xl:top-6">
         <div className="rounded-[var(--radius-card)] bg-white p-5 shadow-suave">
           <div className="flex items-baseline justify-between">
             <h2 className="text-xl font-semibold">Pedido</h2>
