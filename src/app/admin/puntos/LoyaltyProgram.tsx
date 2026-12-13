@@ -35,7 +35,8 @@ type Redemption = {
 };
 type Overview = { thresholdCents: number; accounts: LoyaltyAccountDTO[]; redemptions: Redemption[] };
 
-export function LoyaltyProgram() {
+/** `canEdit` (admin): cambia la meta y registra canjes. El cajero solo consulta para avisar al cliente. */
+export function LoyaltyProgram({ canEdit }: { canEdit: boolean }) {
   const [data, setData] = useState<Overview | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [query, setQuery] = useState("");
@@ -88,7 +89,16 @@ export function LoyaltyProgram() {
       {error && <p className="mt-6 rounded-xl bg-rosa-50 px-4 py-3 text-sm font-medium text-rosa-700">{error}</p>}
 
       <div className="mt-6 grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)] lg:items-start">
-        {data ? (
+        {data && !canEdit ? (
+          <div className="rounded-[var(--radius-card)] bg-white p-5 shadow-suave">
+            <h2 className="font-sans text-lg font-semibold text-cafe-900">Meta del helado gratis</h2>
+            <p className="mt-2 font-display text-4xl text-rosa-700">{formatUSD(data.thresholdCents)}</p>
+            <p className="mt-1 text-sm text-cafe-500">
+              Cada vez que un cliente acumula este monto en facturas con su cédula o RUC, gana un helado. Busca al cliente abajo para
+              decirle cuánto le falta.
+            </p>
+          </div>
+        ) : data ? (
           <ThresholdCard
             key={data.thresholdCents}
             thresholdCents={data.thresholdCents}
@@ -136,7 +146,7 @@ export function LoyaltyProgram() {
 
         <ul className="mt-4 grid gap-3 md:grid-cols-2">
           {visible.map((a) => (
-            <AccountCard key={a.customerId} account={a} onRedeem={() => setRedeeming(a)} />
+            <AccountCard key={a.customerId} account={a} onRedeem={canEdit ? () => setRedeeming(a) : undefined} />
           ))}
         </ul>
       </section>
@@ -241,7 +251,7 @@ function ThresholdCard({ thresholdCents, onSaved }: { thresholdCents: number; on
   );
 }
 
-function AccountCard({ account: a, onRedeem }: { account: LoyaltyAccountDTO; onRedeem: () => void }) {
+function AccountCard({ account: a, onRedeem }: { account: LoyaltyAccountDTO; onRedeem?: () => void }) {
   const pct = Math.round((a.progressCents / a.thresholdCents) * 100);
   return (
     <li className={cn("rounded-[var(--radius-card)] bg-white p-5 shadow-suave", a.available > 0 && "ring-2 ring-amarillo-400")}>
@@ -284,11 +294,16 @@ function AccountCard({ account: a, onRedeem }: { account: LoyaltyAccountDTO; onR
         {formatUSD(a.progressCents)} de {formatUSD(a.thresholdCents)} · ganados {a.earned}, canjeados {a.redeemed}
       </p>
 
-      {a.available > 0 && (
-        <Button className="mt-4 w-full" onClick={onRedeem}>
-          Canjear helado gratis
-        </Button>
-      )}
+      {a.available > 0 &&
+        (onRedeem ? (
+          <Button className="mt-4 w-full" onClick={onRedeem}>
+            Canjear helado gratis
+          </Button>
+        ) : (
+          <p className="mt-4 rounded-xl bg-amarillo-100 px-4 py-3 text-sm font-semibold text-cafe-900">
+            Tiene helado gratis. El administrador registra la entrega.
+          </p>
+        ))}
     </li>
   );
 }

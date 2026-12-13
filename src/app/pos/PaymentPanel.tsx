@@ -223,7 +223,7 @@ function LoyaltyHint({ account, totalCents }: { account: Loyalty; totalCents: nu
     text = "Cliente nuevo: con esta factura empieza a sumar para su helado gratis.";
   } else if (account.available > 0) {
     strong = true;
-    text = `¡Tiene ${account.available === 1 ? "un helado gratis disponible" : `${account.available} helados gratis disponibles`}! El administrador lo registra en Puntos.`;
+    text = `¡Tiene ${account.available === 1 ? "un helado gratis disponible" : `${account.available} helados gratis disponibles`}! El administrador registra la entrega en Puntos.`;
   } else if (totalCents >= account.remainingCents) {
     strong = true;
     text = "¡Con esta compra gana un helado gratis!";
