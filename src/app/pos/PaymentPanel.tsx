@@ -72,12 +72,16 @@ export function PaymentPanel({
   const [local, setLocal] = useState<string | null>(null);
   const loyalty = useLoyalty(withCustomer ? idNumber : "");
   // Cliente conocido: completa el nombre si el cajero aún no escribió uno.
-  const filledFor = useRef<string | null>(null);
+  // Solo reemplaza un nombre vacío o uno que puso el autocompletado (si cambian la cédula).
+  const autoName = useRef<{ idNumber: string; name: string } | null>(null);
   useEffect(() => {
-    if (!loyalty?.account || filledFor.current === loyalty.idNumber) return;
-    filledFor.current = loyalty.idNumber;
-    setName((n) => (n.trim() ? n : loyalty.account!.name));
-  }, [loyalty]);
+    if (!loyalty || autoName.current?.idNumber === loyalty.idNumber) return;
+    const untouched = !name.trim() || name === autoName.current?.name;
+    if (!untouched) return;
+    const next = loyalty.account?.name ?? "";
+    autoName.current = { idNumber: loyalty.idNumber, name: next };
+    setName(next);
+  }, [loyalty, name]);
 
   let tenderedCents: number | null = null;
   try {

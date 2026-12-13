@@ -87,7 +87,7 @@ export function LoyaltyProgram() {
 
       {error && <p className="mt-6 rounded-xl bg-rosa-50 px-4 py-3 text-sm font-medium text-rosa-700">{error}</p>}
 
-      <div className="mt-6 grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]">
+      <div className="mt-6 grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)] lg:items-start">
         {data ? (
           <ThresholdCard
             key={data.thresholdCents}
@@ -110,7 +110,7 @@ export function LoyaltyProgram() {
       <section className="mt-8">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <h2 className="font-sans text-lg font-semibold text-cafe-900">Clientes</h2>
-          <div className="flex flex-wrap items-center gap-3">
+          <div className="flex w-full flex-wrap items-center gap-3 sm:w-auto">
             <label className="flex h-11 cursor-pointer items-center gap-2 rounded-full bg-white px-4 text-sm font-semibold text-cafe-700 ring-1 ring-cafe-100">
               <input type="checkbox" checked={onlyAvailable} onChange={(e) => setOnlyAvailable(e.target.checked)} className="size-4 accent-rosa-600" />
               Con helado disponible
@@ -121,7 +121,7 @@ export function LoyaltyProgram() {
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Buscar por nombre o cédula"
               aria-label="Buscar cliente"
-              className="h-11 w-64 max-w-full rounded-full border border-cafe-100 bg-white px-4 text-sm focus:border-rosa-500 focus:outline-none focus:ring-4 focus:ring-rosa-100"
+              className="h-11 w-full rounded-full sm:w-64 border border-cafe-100 bg-white px-4 text-sm focus:border-rosa-500 focus:outline-none focus:ring-4 focus:ring-rosa-100"
             />
           </div>
         </div>
@@ -180,7 +180,7 @@ export function LoyaltyProgram() {
 
 function Stat({ label, value, accent }: { label: string; value: string; accent?: boolean }) {
   return (
-    <div className={cn("flex flex-col justify-between rounded-[var(--radius-card)] p-4 shadow-suave", accent ? "bg-rosa-600 text-white" : "bg-white")}>
+    <div className={cn("flex min-h-32 flex-col justify-between rounded-[var(--radius-card)] p-4 shadow-suave", accent ? "bg-rosa-600 text-white" : "bg-white")}>
       <p className={cn("text-sm leading-tight", accent ? "text-white/90" : "text-cafe-500")}>{label}</p>
       <p className="mt-2 font-display text-4xl tabular-nums">{value}</p>
     </div>
@@ -254,9 +254,9 @@ function AccountCard({ account: a, onRedeem }: { account: LoyaltyAccountDTO; onR
           </p>
         </div>
         {a.available > 0 ? (
-          <Badge tone="warn">🍦 {a.available} {a.available === 1 ? "disponible" : "disponibles"}</Badge>
+          <Badge tone="warn" className="shrink-0 whitespace-nowrap">🍦 {a.available} {a.available === 1 ? "disponible" : "disponibles"}</Badge>
         ) : (
-          <Badge>{a.redeemed} {a.redeemed === 1 ? "canjeado" : "canjeados"}</Badge>
+          <Badge className="shrink-0 whitespace-nowrap">{a.redeemed} {a.redeemed === 1 ? "canjeado" : "canjeados"}</Badge>
         )}
       </div>
 
