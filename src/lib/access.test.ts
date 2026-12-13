@@ -29,7 +29,7 @@ describe("access", () => {
   });
 
   it("menú del cajero", () => {
-    expect(navFor("cajero").map((i) => i.href)).toEqual(["/pos", "/pos/caja", "/admin/catalogo", "/admin/inventario", "/admin/facturas"]);
+    expect(navFor("cajero").map((i) => i.href)).toEqual(["/pos", "/pos/caja", "/admin/facturas", "/admin/catalogo", "/admin/inventario"]);
   });
 
   it("safeNext bloquea redirecciones externas", () => {

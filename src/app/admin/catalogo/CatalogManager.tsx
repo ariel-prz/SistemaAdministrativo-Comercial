@@ -121,7 +121,7 @@ export function CatalogManager({ canEdit }: { canEdit: boolean }) {
       </div>
 
       <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:items-center">
-        <div role="tablist" aria-label="Categorías" className="flex gap-2 overflow-x-auto pb-1">
+        <div role="tablist" aria-label="Categorías" className="flex min-w-0 flex-1 gap-2 overflow-x-auto pb-1">
           {[{ id: "all" as const, name: "Todos" }, ...categories].map((c) => (
             <button
               key={c.id}
@@ -143,7 +143,7 @@ export function CatalogManager({ canEdit }: { canEdit: boolean }) {
           aria-label="Buscar producto"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          className="h-10 rounded-full border border-cafe-100 bg-white px-4 text-sm focus:border-rosa-500 focus:outline-none sm:ml-auto sm:w-64"
+          className="h-10 rounded-full border border-cafe-100 bg-white px-4 text-sm focus:border-rosa-500 focus:outline-none sm:w-56 sm:shrink-0 lg:w-64"
         />
       </div>
 
