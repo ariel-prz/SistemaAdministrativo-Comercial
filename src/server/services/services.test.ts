@@ -425,4 +425,29 @@ describe("KitchenService (pantalla de cocina)", () => {
     await expect(app.kitchen.advance({ saleId: r.saleId, from: "recibido", userId: ids.user })).rejects.toMatchObject({ status: 404 });
     await expect(app.kitchen.advance({ saleId: 999_999, from: "recibido", userId: ids.user })).rejects.toMatchObject({ status: 404 });
   });
+  it("turno del día y seguimiento público por código del QR", async () => {
+    const a = await app.sales.checkout({ userId: ids.user, items: [{ productId: ids.cono, qty: 1 }], payment: { method: "efectivo", tenderedCents: 500 } });
+    const b = await app.sales.checkout({ userId: ids.user, items: [{ productId: ids.cono, qty: 1 }], payment: { method: "efectivo", tenderedCents: 500 } });
+    const ta = await app.kitchen.ticket(a.saleId);
+    const tb = await app.kitchen.ticket(b.saleId);
+    expect(tb.turn).toBe(ta.turn + 1);
+    // Mismo pedido, mismo código (se puede reimprimir); el código no contiene el id.
+    expect((await app.kitchen.ticket(a.saleId)).code).toBe(ta.code);
+    expect(ta.code).not.toContain(String(a.saleId));
+    expect((await app.kitchen.today()).find((o) => o.saleId === b.saleId)?.props.turn).toBe(tb.turn);
+
+    const seen = await app.kitchen.track(tb.code);
+    expect(seen).toMatchObject({ turn: tb.turn, status: "recibido", items: [{ name: "Cono simple", qty: 1 }] });
+    await app.kitchen.advance({ saleId: b.saleId, from: "recibido", userId: ids.user });
+    expect((await app.kitchen.track(tb.code)).status).toBe("en_preparacion");
+
+    // Anulada: el turno se conserva, el estado pasa a null.
+    await app.invoices.void(a.invoice.id, "Cliente se arrepintió", ids.user);
+    expect(await app.kitchen.track(ta.code)).toMatchObject({ turn: ta.turn, status: null });
+
+    // Código alterado o inventado: 404.
+    const flipped = tb.code.slice(0, -2) + (tb.code.endsWith("AA") ? "BB" : "AA");
+    await expect(app.kitchen.track(flipped)).rejects.toMatchObject({ status: 404 });
+    await expect(app.kitchen.track("1")).rejects.toMatchObject({ status: 404 });
+  });
 });

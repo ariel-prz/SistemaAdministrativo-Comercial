@@ -15,6 +15,8 @@ export type KitchenItem = { name: string; qty: number };
 export type KitchenOrderProps = {
   /** Número del pedido = id de la venta. */
   saleId: number;
+  /** Turno del día: 1 para la primera venta del día local (anuladas incluidas, para no renumerar). */
+  turn: number;
   status: KitchenStatus;
   paidAt: Date;
   customerName: string | null;
@@ -61,3 +63,14 @@ export class KitchenOrder {
     return to;
   }
 }
+
+/** Lo que ve el cliente al escanear el QR del ticket. Sin datos personales. */
+export type OrderTracking = {
+  turn: number;
+  /** null si la venta fue anulada. */
+  status: KitchenStatus | null;
+  paidAt: Date;
+  startedAt: Date | null;
+  dispatchedAt: Date | null;
+  items: KitchenItem[];
+};

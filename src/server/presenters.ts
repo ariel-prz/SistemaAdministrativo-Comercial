@@ -1,7 +1,7 @@
 /**
  * Convierte objetos de dominio en JSON para la API. Todo importe viaja en centavos (*Cents).
  */
-import type { CartLine, CashSession, KitchenOrder, LedgerEntry, PaymentResult, SaleTotals } from "@/domain";
+import type { CartLine, CashSession, KitchenOrder, LedgerEntry, OrderTracking, PaymentResult, SaleTotals } from "@/domain";
 import type { CheckoutReceipt } from "./services";
 
 export function totalsDTO(t: SaleTotals) {
@@ -114,11 +114,24 @@ export function kitchenOrderDTO(o: KitchenOrder) {
   const p = o.props;
   return {
     saleId: p.saleId,
+    turn: p.turn,
     status: p.status,
     paidAt: p.paidAt.toISOString(),
     customerName: p.customerName,
     items: p.items,
     startedAt: p.startedAt?.toISOString() ?? null,
     dispatchedAt: p.dispatchedAt?.toISOString() ?? null,
+  };
+}
+
+/** Seguimiento público del pedido (QR del ticket). Sin cliente, montos ni ids internos. */
+export function orderTrackingDTO(t: OrderTracking) {
+  return {
+    turn: t.turn,
+    status: t.status,
+    paidAt: t.paidAt.toISOString(),
+    startedAt: t.startedAt?.toISOString() ?? null,
+    dispatchedAt: t.dispatchedAt?.toISOString() ?? null,
+    items: t.items,
   };
 }

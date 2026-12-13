@@ -43,4 +43,5 @@ export {
   type KitchenStatus,
   type KitchenItem,
   type KitchenOrderProps,
+  type OrderTracking,
 } from "./KitchenOrder";

@@ -7,6 +7,7 @@ import { db, type Db } from "@/db/client";
 import { PaymentSimulator } from "@/domain";
 import { createRepositories, DrizzleUnitOfWork } from "./repositories";
 import { requestScope } from "./RequestScope";
+import { TrackingCodec } from "./TrackingCodec";
 import { AuthService } from "./services/AuthService";
 import {
   AuditService,
@@ -23,7 +24,7 @@ import {
   SettingsService,
 } from "./services";
 
-export function buildContainer(database: Db) {
+export function buildContainer(database: Db, codec: TrackingCodec = TrackingCodec.fromEnv()) {
   const repos = createRepositories(database);
   const uow = new DrizzleUnitOfWork(database, requestScope);
   const payments = new PaymentSimulator();
@@ -43,7 +44,7 @@ export function buildContainer(database: Db) {
     audit: new AuditService(repos),
     cash: new CashSessionService(repos, uow),
     ledger: new LedgerService(repos, uow),
-    kitchen: new KitchenService(repos, uow),
+    kitchen: new KitchenService(repos, uow, undefined, undefined, codec),
   };
 }
 
