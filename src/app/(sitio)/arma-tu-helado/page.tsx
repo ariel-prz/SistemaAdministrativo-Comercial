@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { getContainer } from "@/server/container";
 import { IceCreamBuilder, type MenuPreset, type Option } from "./IceCreamBuilder";
-import { buildToppingCatalog } from "./layers";
+import { buildToppingCatalog, selectLayeredPresets } from "./layers";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = {
@@ -35,11 +35,8 @@ export default async function Page() {
       })),
   );
 
-  const presets: MenuPreset[] = items
-    .filter((x): x is typeof x & { product: { categoryKind: "cono" | "copa" } } =>
-      x.product.categoryKind === "cono" || x.product.categoryKind === "copa",
-    )
-    .map((x) => ({
+  const presets: MenuPreset[] = selectLayeredPresets(
+    items.map((x) => ({
       id: x.product.id,
       name: x.product.name,
       description: x.product.description,
@@ -47,8 +44,8 @@ export default async function Page() {
       priceCents: x.product.price.cents,
       featured: x.product.featured,
       ingredients: x.ingredients,
-    }))
-    .sort((a, b) => Number(b.featured) - Number(a.featured) || (a.kind === "copa" ? -1 : 1));
+    })),
+  );
 
   return (
     <div className="mx-auto max-w-6xl px-4 pt-10 sm:px-6">
