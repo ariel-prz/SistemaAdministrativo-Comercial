@@ -440,6 +440,32 @@ export const kitchenOrders = sqliteTable(
 );
 
 /**
+ * Programa de puntos: cada fila es un helado gratis entregado a un cliente identificado.
+ * Lo acumulado se calcula desde las facturas pagadas; aquí solo se guardan los canjes.
+ * No se edita ni se borra (se audita).
+ */
+export const loyaltyRedemptions = sqliteTable(
+  "loyalty_redemptions",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    customerId: integer("customer_id")
+      .notNull()
+      .references(() => customers.id),
+    redeemedBy: integer("redeemed_by")
+      .notNull()
+      .references(() => users.id),
+    /** Meta vigente al canjear, para leer el historial aunque luego cambie. */
+    thresholdCents: integer("threshold_cents").notNull(),
+    note: text("note"),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    index("loyalty_redemptions_customer_idx").on(t.customerId),
+    check("loyalty_redemptions_threshold_check", sql`${t.thresholdCents} > 0`),
+  ],
+);
+
+/**
  * Libro de tesorería: cada fila mueve dinero de una cuenta (efectivo o banco).
  * Monto con signo: + entra, − sale. Saldo = suma. No se edita ni se borra: un error
  * se corrige con una fila "correccion" que revierte la original (reverses_id).

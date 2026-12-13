@@ -23,6 +23,8 @@ Extra: **Cocina** (`/pos/cocina`, cajero y admin): cada venta pagada del día ap
 
 Extra: **Contabilidad** (`/admin/contabilidad`, solo admin): saldo actual en efectivo (incluye el fondo de caja) y en el banco. Las ventas entran solas al cerrar cada caja (efectivo a Efectivo; tarjeta y transferencia a Banco) junto con el sobrante o faltante. A mano se registran pagos a proveedores, impuestos, ingresos adicionales, saldos iniciales y depósitos entre efectivo y banco; un pago marcado "del cajón" baja lo que debería haber en la caja abierta. El libro no se edita: un error se corrige con un movimiento inverso.
 
+Extra: **Programa de puntos** (`/admin/puntos`, solo admin): sin registro ni app para el cliente. Cada factura pagada con cédula o RUC suma lo gastado a ese cliente (Consumidor final y facturas anuladas no cuentan). Cada vez que lo acumulado llega a la meta (USD 20 por defecto, editable en la misma pantalla) gana un helado gratis; el admin registra la entrega con **Canjear**. En el POS, al escribir la cédula del cliente, el cajero ve cuánto le falta o si ya tiene un helado disponible, y el nombre se completa solo si ya compró antes. Nada se guarda como saldo: se calcula desde las facturas, así una anulación descuenta sola.
+
 Extra: `/admin/ajustes` cambia el IVA (con vista previa del desglose) y los datos del local que salen en la factura.
 
 ### Micro-interacción del Vibe Pack: "Arma tu helado"
@@ -65,7 +67,7 @@ Colores de marca usados: rosa `#E81F76` (primario), café `#6B3A14` (texto) y am
 
 ## Base de datos
 
-20 tablas en `src/db/schema.ts`, migraciones en `drizzle/`: `settings`, `users`, `categories`, `products`, `product_media`, `supplies`, `recipes`, `stock_movements`, `customers`, `sales`, `sale_items`, `payment_attempts`, `invoices`, `counters`, `promotions`, `cash_sessions` (turnos de caja; `sales.cash_session_id` liga cada venta a su turno), `ledger_entries` (libro de efectivo y banco, solo agregar), `kitchen_orders` (estado en cocina de cada venta; sin fila = recibido), más `audit_log` y `audit_context` (ver Auditoría). Restricciones `CHECK` en la base impiden stock negativo, montos descuadrados y estados inválidos.
+21 tablas en `src/db/schema.ts`, migraciones en `drizzle/`: `settings`, `users`, `categories`, `products`, `product_media`, `supplies`, `recipes`, `stock_movements`, `customers`, `sales`, `sale_items`, `payment_attempts`, `invoices`, `counters`, `promotions`, `cash_sessions` (turnos de caja; `sales.cash_session_id` liga cada venta a su turno), `ledger_entries` (libro de efectivo y banco, solo agregar), `kitchen_orders` (estado en cocina de cada venta; sin fila = recibido), `loyalty_redemptions` (helados gratis entregados por el programa de puntos; auditada), más `audit_log` y `audit_context` (ver Auditoría). Restricciones `CHECK` en la base impiden stock negativo, montos descuadrados y estados inválidos.
 
 ```mermaid
 erDiagram
@@ -81,6 +83,7 @@ erDiagram
   sales ||--o{ payment_attempts : intenta
   sales ||--|| invoices : factura
   customers ||--o{ invoices : "a nombre de"
+  customers ||--o{ loyalty_redemptions : "canjea"
   sales ||--o{ stock_movements : descuenta
   invoices ||--o{ stock_movements : "devuelve al anular"
   users ||--o{ stock_movements : hace
@@ -417,6 +420,15 @@ classDiagram
   class KitchenService {
     +today(), advance(cmd)
   }
+  class LoyaltyAccount {
+    +earned, available
+    +remainingCents
+    +assertCanRedeem()
+  }
+  class LoyaltyService {
+    +overview(), lookup(idNumber)
+    +setThreshold(cents), redeem(cmd)
+  }
   class PromotionService {
     +listCurrent(), listAll()
     +create(), update(), remove()
@@ -452,6 +464,8 @@ classDiagram
   LedgerService ..> LedgerEntry
   KitchenService --> UnitOfWork
   KitchenService ..> KitchenOrder
+  LoyaltyService --> UnitOfWork
+  LoyaltyService ..> LoyaltyAccount
 ```
 
 ### Principios aplicados
@@ -516,6 +530,7 @@ Para una base local sin Turso: `TURSO_DATABASE_URL=file:local.db`.
 5. Cierra sesión y entra como **admin**. En `/admin` el panel ya muestra la venta. En **Facturas** abre la factura, imprímela y anúlala con un motivo: el stock vuelve.
 6. En **Inventario** el historial del insumo muestra la venta y la anulación. Haz un ajuste negativo grande en "Café molido" y aparece la alerta de stock bajo, también en el panel.
 7. En **Catálogo** edita un precio o sube una foto, y cambia la receta. Toca **Página** para subir un video corto y ábrelo con **Ver página**: la copa se llena con la receta al hacer scroll. En **Promociones** crea una con fechas y mírala en la portada. En **Ajustes** cambia el IVA a 12 % y cotiza en el POS: el total no cambia, cambia el desglose.
+8. En **Puntos** baja la meta a $5. En el POS cobra dos veces con datos del cliente (cédula ficticia `1700000001`): la segunda vez el aviso dice que con esa compra gana un helado. En **Puntos** el cliente aparece con 🍦 disponible: tócalo, **Canjear helado gratis** y confirma.
 
 ## Pruebas automáticas
 

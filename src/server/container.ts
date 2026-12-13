@@ -13,6 +13,7 @@ import {
   CashSessionService,
   LedgerService,
   KitchenService,
+  LoyaltyService,
   CatalogService,
   DashboardService,
   InventoryService,
@@ -44,6 +45,7 @@ export function buildContainer(database: Db) {
     cash: new CashSessionService(repos, uow),
     ledger: new LedgerService(repos, uow),
     kitchen: new KitchenService(repos, uow),
+    loyalty: new LoyaltyService(repos, uow),
   };
 }
 
