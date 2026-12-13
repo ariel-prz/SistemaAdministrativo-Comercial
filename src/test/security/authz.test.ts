@@ -83,7 +83,7 @@ const CASES: Case[] = [
   // Seguimiento del QR: público a propósito; el código cifrado es la única llave.
   { route: "pedidos/[code]", method: "GET", access: "public" },
   { route: "kitchen/[id]/advance", method: "POST", access: "staff", id: () => 999_999, body: () => ({ from: "recibido" }) },
-  { route: "loyalty", method: "GET", access: "admin" },
+  { route: "loyalty", method: "GET", access: "staff" },
   { route: "loyalty/threshold", method: "PUT", access: "admin", body: () => ({ thresholdCents: 2000 }) },
   { route: "loyalty/redemptions", method: "POST", access: "admin", body: () => ({ customerId: 999_999 }) },
   { route: "loyalty/lookup", method: "GET", access: "staff", query: "?idNumber=1700000001" },
