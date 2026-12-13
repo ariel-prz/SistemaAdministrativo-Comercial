@@ -80,6 +80,8 @@ const CASES: Case[] = [
   },
   { route: "ledger/[id]/reverse", method: "POST", access: "admin", id: () => 999_999, body: () => ({ reason: "Prueba de matriz" }) },
   { route: "kitchen", method: "GET", access: "staff" },
+  // Seguimiento del QR: público a propósito; el código cifrado es la única llave.
+  { route: "pedidos/[code]", method: "GET", access: "public" },
   { route: "kitchen/[id]/advance", method: "POST", access: "staff", id: () => 999_999, body: () => ({ from: "recibido" }) },
   { route: "audit", method: "GET", access: "admin" },
   { route: "audit/reconciliation", method: "GET", access: "admin" },
