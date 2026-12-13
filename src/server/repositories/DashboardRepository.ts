@@ -1,5 +1,5 @@
-import { and, count, desc, eq, gte, lt, sql, sum } from "drizzle-orm";
-import { invoices, saleItems, sales, supplies, type PaymentMethod } from "@/db/schema";
+import { and, asc, count, desc, eq, gte, inArray, like, lt, sql, sum } from "drizzle-orm";
+import { invoices, saleItems, sales, stockMovements, supplies, type PaymentMethod } from "@/db/schema";
 import { DrizzleRepository } from "./DrizzleRepository";
 
 export type Range = { from: Date; to: Date };
@@ -8,6 +8,10 @@ export type SalesSummary = { count: number; totalCents: number; ivaCents: number
 export type MethodBreakdown = { method: PaymentMethod; count: number; totalCents: number };
 export type TopProduct = { productId: number; name: string; qty: number; totalCents: number };
 export type DailyTotal = { day: number; totalCents: number; count: number };
+export type FlavorUsage = { supplyId: number; name: string; grams: number };
+
+/** Un sabor es un insumo activo cuyo nombre empieza con "Helado de" (convención del catálogo). */
+export const FLAVOR_PREFIX = "Helado de ";
 
 /** Modelo de lectura del panel: solo consultas agregadas sobre ventas pagadas. */
 export interface DashboardRepository {
@@ -17,6 +21,8 @@ export interface DashboardRepository {
   /** Totales por día local; `day` = días desde 1970-01-01 en el huso dado. */
   dailyTotals(range: Range, utcOffsetMs: number): Promise<DailyTotal[]>;
   lowStockCount(): Promise<number>;
+  /** Gramos de cada sabor gastados en ventas pagadas del rango. Incluye sabores con 0. */
+  flavorUsage(range: Range): Promise<FlavorUsage[]>;
 }
 
 const paidIn = (range: Range) =>
@@ -81,5 +87,24 @@ export class DrizzleDashboardRepository extends DrizzleRepository implements Das
       .from(supplies)
       .where(and(eq(supplies.active, true), sql`${supplies.stockQty} <= ${supplies.minQty}`));
     return row.n;
+  }
+
+  async flavorUsage(range: Range) {
+    const flavors = await this.db
+      .select({ id: supplies.id, name: supplies.name })
+      .from(supplies)
+      .where(and(eq(supplies.active, true), like(supplies.name, `${FLAVOR_PREFIX}%`)))
+      .orderBy(asc(supplies.name));
+    if (flavors.length === 0) return [];
+    // Movimientos "venta" van con signo negativo. Las ventas anuladas quedan fuera por paidIn.
+    const used = sql<number>`-sum(${stockMovements.qty})`;
+    const rows = await this.db
+      .select({ supplyId: stockMovements.supplyId, grams: used })
+      .from(stockMovements)
+      .innerJoin(sales, eq(stockMovements.saleId, sales.id))
+      .where(and(eq(stockMovements.type, "venta"), inArray(stockMovements.supplyId, flavors.map((f) => f.id)), paidIn(range)))
+      .groupBy(stockMovements.supplyId);
+    const bySupply = new Map(rows.map((r) => [r.supplyId, Number(r.grams ?? 0)]));
+    return flavors.map((f) => ({ supplyId: f.id, name: f.name, grams: bySupply.get(f.id) ?? 0 }));
   }
 }
