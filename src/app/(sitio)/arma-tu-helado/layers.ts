@@ -181,7 +181,7 @@ export const RECETAS_TENTATIVAS: Record<string, string[]> = {
  * Usa la receta real si existe; si no, la tentativa (y lo marca).
  */
 export function selectLayeredPresets(
-  items: { id: number; name: string; description: string; kind: string | null; priceCents: number; featured: boolean; ingredients: string[] }[],
+  items: { id: number; name: string; description: string; kind?: string | null; priceCents: number; featured: boolean; ingredients: string[] }[],
 ): MenuPreset[] {
   const result: MenuPreset[] = [];
   for (const x of items) {

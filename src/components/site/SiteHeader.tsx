@@ -10,7 +10,7 @@ const LINKS = [
   { href: "/menu", label: "Menú" },
   { href: "/promociones", label: "Promociones" },
   { href: "/arma-tu-helado", label: "Arma tu helado" },
-  { href: "/#visitanos", label: "Visítanos" },
+  { href: "/dulce-historia", label: "Dulce historia" },
 ];
 
 export function SiteHeader() {
