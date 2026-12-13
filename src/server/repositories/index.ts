@@ -4,6 +4,7 @@ import { DrizzleAuditRepository, type AuditRepository } from "./AuditRepository"
 import { DrizzleCashSessionRepository, type CashSessionRepository } from "./CashSessionRepository";
 import { DrizzleLedgerRepository, type LedgerRepository } from "./LedgerRepository";
 import { DrizzleKitchenRepository, type KitchenRepository } from "./KitchenRepository";
+import { DrizzleLoyaltyRepository, type LoyaltyRepository } from "./LoyaltyRepository";
 import { DrizzleCategoryRepository, type CategoryRepository } from "./CategoryRepository";
 import { DrizzleCustomerRepository, type CustomerRepository } from "./CustomerRepository";
 import { DrizzleDashboardRepository, type DashboardRepository } from "./DashboardRepository";
@@ -40,6 +41,7 @@ export interface Repositories {
   cashSessions: CashSessionRepository;
   ledger: LedgerRepository;
   kitchen: KitchenRepository;
+  loyalty: LoyaltyRepository;
 }
 
 export function createRepositories(executor: Executor): Repositories {
@@ -62,6 +64,7 @@ export function createRepositories(executor: Executor): Repositories {
     cashSessions: new DrizzleCashSessionRepository(executor),
     ledger: new DrizzleLedgerRepository(executor),
     kitchen: new DrizzleKitchenRepository(executor),
+    loyalty: new DrizzleLoyaltyRepository(executor),
   };
 }
 
@@ -106,6 +109,7 @@ export * from "./AuditRepository";
 export * from "./CashSessionRepository";
 export * from "./CategoryRepository";
 export * from "./LedgerRepository";
+export * from "./LoyaltyRepository";
 export * from "./CustomerRepository";
 export * from "./DashboardRepository";
 export * from "./InvoiceRepository";
