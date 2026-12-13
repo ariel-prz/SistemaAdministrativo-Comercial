@@ -42,3 +42,7 @@ next-env.d.ts
 
 !.env.example
 local.db*
+
+# Respaldos locales de la BD (pueden tener datos reales)
+respaldo-*.sql
+*.dump
