@@ -1,8 +1,28 @@
-/** Geometría y orden de capas de "Arma tu helado". Sin React: se prueba sola. */
+/** Geometría, catálogo de capas y cálculo de precios de "Arma tu helado". Sin React: se prueba sola. */
+import { ingredientColor } from "@/lib/ingredients";
 
-export type Vessel = "cono" | "vaso";
+export type Vessel = "cono" | "vaso" | "copa";
 export type ToppingStyle = "drip" | "swirl" | "bits";
+export type LayerShape = "bola" | "crema" | "salsa" | "trozos" | "migas" | "disco";
 export type Option = { id: number; name: string; priceCents: number; color: string };
+
+export type MenuPreset = {
+  id: number;
+  name: string;
+  description: string;
+  kind: "cono" | "copa";
+  priceCents: number;
+  featured: boolean;
+  ingredients: string[];
+};
+
+export type ParsedPreset = {
+  vessel: Vessel;
+  scoops: Option[];
+  toppings: Option[];
+  basePriceCents: number;
+  baseReferenceCents: number;
+};
 
 export const MAX_SCOOPS = 3;
 
@@ -13,12 +33,48 @@ export const SCOOPS = [
   { cx: 120, cy: 58, r: 38 },
 ];
 
-/** Cómo se dibuja un topping, según su nombre. */
+export function vesselLabel(vessel: Vessel): string {
+  if (vessel === "cono") return "Cono de galleta";
+  if (vessel === "copa") return "Copa";
+  return "Vaso";
+}
+
+export function shortFlavorName(name: string): string {
+  return name.replace(/^Helado de\s+/i, "").trim();
+}
+
+export function fullFlavorLabel(name: string): string {
+  const clean = name.trim();
+  return /^helado\b/i.test(clean) ? clean : `Helado de ${clean}`;
+}
+
+const norm = (s: string) =>
+  s
+    .toLocaleLowerCase("es")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .trim();
+
+/** Forma de la pieza en la vista de despiece por capas (basada en ExplodedProduct). */
+export function layerShape(name: string, kind: "scoop" | "topping"): LayerShape {
+  if (kind === "scoop") return "bola";
+  if (/salsa|chocolate|jarabe|sirope|caramelo|manjar|miel/i.test(name)) return "salsa";
+  if (/crema|chantilly|nata/i.test(name)) return "crema";
+  if (/granola|galleta|man[ií]|chispas|grageas|avena|nuez|almendra/i.test(name)) return "migas";
+  if (/fruta|fresa|frutilla|durazno|banana|guineo|kiwi|mango|pi[nñ]a|uva|mora|cereza/i.test(name)) return "trozos";
+  return "disco";
+}
+
+/** Cómo se dibuja un topping en el helado armado, según su nombre. */
 export function toppingStyle(name: string): ToppingStyle {
   const n = name.toLowerCase();
   if (/(chocolate|salsa|jarabe|caramelo|miel|manjar)/.test(n)) return "drip";
   if (/(crema|chantilly|nata)/.test(n)) return "swirl";
   return "bits";
+}
+
+export function isFruitTopping(name: string): boolean {
+  return /fruta|fresa|frutilla|durazno|mango|pi[nñ]a|kiwi/i.test(name);
 }
 
 /** Orden en que caen los toppings: primero la salsa, luego los trocitos, la crema al final. */
@@ -30,15 +86,127 @@ export function sortToppings<T extends { name: string }>(toppings: T[]): T[] {
 /** Pasos del timelapse, en el orden en que se arma. */
 export function buildSteps(vessel: Vessel, scoops: Option[], toppings: Option[]): string[] {
   return [
-    vessel === "cono" ? "Cono de galleta" : "Vaso",
+    vesselLabel(vessel),
     ...scoops.map((s) => s.name),
     ...sortToppings(toppings).map((t) => t.name),
   ];
 }
 
-/** Total referencial de lo elegido (precios con IVA). */
+/** Total referencial de lo elegido desde cero (precios con IVA). */
 export function referenceTotal(scoops: Option[], toppings: Option[]): number {
   return [...scoops, ...toppings].reduce((sum, o) => sum + o.priceCents, 0);
+}
+
+/**
+ * Total dinámico al personalizar un helado del menú:
+ * respeta el precio base del producto cuando no hay cambios y suma o resta
+ * la diferencia al añadir o quitar bolas y toppings.
+ */
+export function presetTotal(
+  preset: Pick<ParsedPreset, "basePriceCents" | "baseReferenceCents">,
+  scoops: Option[],
+  toppings: Option[],
+): number {
+  if (scoops.length === 0 && toppings.length === 0) return 0;
+  const delta = referenceTotal(scoops, toppings) - preset.baseReferenceCents;
+  const floor = scoops.length > 0 ? Math.min(preset.basePriceCents, scoops[0].priceCents) : 50;
+  return Math.max(floor, preset.basePriceCents + delta);
+}
+
+/** Rota circularmente al sabor anterior (-1) o siguiente (+1). */
+export function rotateFlavor(flavors: Option[], current: Option, direction: -1 | 1): Option {
+  if (flavors.length === 0) return current;
+  const currentKey = norm(shortFlavorName(current.name));
+  const idx = flavors.findIndex((f) => f.id === current.id || norm(shortFlavorName(f.name)) === currentKey);
+  const base = idx === -1 ? 0 : idx;
+  const next = (base + direction + flavors.length) % flavors.length;
+  return flavors[next];
+}
+
+/**
+ * Normaliza el catálogo de toppings usando el nombre del insumo de su receta
+ * (ej. "Extra crema" -> "Crema chantilly") y garantiza "Fruta picada" (+$0,50).
+ */
+export function buildToppingCatalog(
+  items: { id: number; name: string; priceCents: number; color: string | null; ingredientName?: string }[],
+): Option[] {
+  const defaultPrice = items[0]?.priceCents ?? 50;
+  const result: Option[] = items.map((t, i) => {
+    const label = (t.ingredientName ?? t.name.replace(/^Extra\s+/i, "")).trim();
+    return {
+      id: t.id,
+      name: label,
+      priceCents: t.priceCents,
+      color: t.color ?? ingredientColor(label, i),
+    };
+  });
+  if (!result.some((t) => /fruta/i.test(t.name))) {
+    result.push({
+      id: -101,
+      name: "Fruta picada",
+      priceCents: defaultPrice,
+      color: ingredientColor("Fruta picada", result.length),
+    });
+  }
+  return result;
+}
+
+const VESSEL_INGREDIENT = /\b(cono|barquillo|copa)\b/i;
+
+/** Convierte la receta pública de un cono o copa del menú en capas editables. */
+export function parsePresetLayers(preset: MenuPreset, flavors: Option[], toppings: Option[]): ParsedPreset {
+  const vessel: Vessel = preset.kind === "cono" ? "cono" : "copa";
+  const scoops: Option[] = [];
+  const pickedToppings: Option[] = [];
+  let syntheticId = -200;
+
+  for (let i = 0; i < preset.ingredients.length; i++) {
+    const raw = preset.ingredients[i];
+    if (VESSEL_INGREDIENT.test(raw)) continue;
+    const key = norm(raw);
+    const shortKey = norm(shortFlavorName(raw));
+
+    const matchedFlavor = flavors.find((f) => norm(f.name) === key || norm(shortFlavorName(f.name)) === shortKey);
+    if (matchedFlavor && (/^helado\b/i.test(raw) || norm(matchedFlavor.name) === key)) {
+      if (scoops.length < MAX_SCOOPS) scoops.push(matchedFlavor);
+      continue;
+    }
+
+    const matchedTopping = toppings.find((t) => {
+      const tk = norm(t.name.replace(/^Extra\s+/i, ""));
+      return tk === key || tk.includes(key) || key.includes(tk);
+    });
+    if (matchedTopping) {
+      if (!pickedToppings.some((x) => x.id === matchedTopping.id)) {
+        pickedToppings.push(matchedTopping);
+      }
+      continue;
+    }
+
+    if (/^helado\b/i.test(raw) && scoops.length < MAX_SCOOPS) {
+      scoops.push({
+        id: syntheticId--,
+        name: fullFlavorLabel(raw),
+        priceCents: flavors[0]?.priceCents ?? 150,
+        color: ingredientColor(raw, i),
+      });
+    } else {
+      pickedToppings.push({
+        id: syntheticId--,
+        name: raw,
+        priceCents: toppings[0]?.priceCents ?? 50,
+        color: ingredientColor(raw, i),
+      });
+    }
+  }
+
+  return {
+    vessel,
+    scoops,
+    toppings: pickedToppings,
+    basePriceCents: preset.priceCents,
+    baseReferenceCents: referenceTotal(scoops, pickedToppings),
+  };
 }
 
 /** Borde de la salsa que chorrea: ondas hacia abajo, deterministas. */
@@ -58,11 +226,19 @@ export function dripPath(cx: number, cy: number, r: number): string {
   return `${d} Z`;
 }
 
-/** Trocitos (granola, frutas) sobre la bola de arriba, en posiciones fijas. */
+/** Trocitos (granola) sobre la bola de arriba, en posiciones fijas. */
 export function bits(cx: number, cy: number, r: number) {
   const spots = [
     [-0.55, -0.55], [-0.2, -0.8], [0.2, -0.75], [0.55, -0.5], [-0.35, -0.3],
     [0.05, -0.45], [0.4, -0.2], [-0.65, -0.15], [0.7, -0.05], [-0.1, -0.15],
   ];
   return spots.map(([dx, dy], i) => ({ x: cx + dx * r, y: cy + dy * r, rot: (i * 47) % 180 }));
+}
+
+/** Cubitos de fruta picada, desplazados respecto a la granola para que ambos se vean juntos. */
+export function fruitBits(cx: number, cy: number, r: number) {
+  const spots = [
+    [-0.42, -0.68], [0.02, -0.78], [0.42, -0.62], [-0.18, -0.42], [0.24, -0.35], [-0.52, -0.22], [0.52, -0.18],
+  ];
+  return spots.map(([dx, dy], i) => ({ x: cx + dx * r, y: cy + dy * r, rot: ((i * 31) % 50) - 25 }));
 }
