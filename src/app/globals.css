@@ -137,6 +137,13 @@
   from { transform: translateY(var(--assembled, 0px)); }
   to { transform: none; }
 }
+/* Arranca con la copa armada en primer plano (zoom 2.1x centrado en la copa)
+   y se aleja hasta el encuadre normal mientras las capas se separan.
+   Origen 0 0 del SVG: el punto (120, 320) de la copa cae en el centro del viewBox (225, 270). */
+@keyframes explode-shift {
+  from { transform: translate(-27px, -402px) scale(2.1); }
+  to { transform: none; }
+}
 @keyframes label-in {
   0%, 45% { opacity: 0; }
   100% { opacity: 1; }
@@ -149,7 +156,14 @@
     .explode-piece {
       animation: explode-in linear both;
       animation-timeline: --explode;
-      animation-range: contain 5% contain 75%;
+      animation-range: contain 12% contain 75%;
+    }
+    .explode-shift {
+      transform-box: view-box;
+      transform-origin: 0 0;
+      animation: explode-shift ease-out both;
+      animation-timeline: --explode;
+      animation-range: contain 0% contain 65%;
     }
     .explode-label {
       animation: label-in linear both;
@@ -157,7 +171,9 @@
       animation-range: contain 5% contain 80%;
     }
     @media (min-width: 768px) {
-      .explode-stage { top: 5.5rem; height: calc(100svh - 6.5rem); }
+      /* Escritorio: panel de alto contenido y centrado en la pantalla, no a pantalla completa. */
+      .explode-track { height: 160svh; }
+      .explode-stage { top: max(5.5rem, calc(50svh - 15rem)); height: min(calc(100svh - 6.5rem), 34rem); }
     }
   }
 }

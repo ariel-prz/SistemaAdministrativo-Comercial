@@ -31,7 +31,7 @@ export function PromoTeaser({ count, productName, ingredients }: { count: number
             </span>
           </div>
           {showVisual && (
-            <div className="min-h-0 bg-rosa-50/60 px-2 py-4 sm:px-6">
+            <div className="flex min-h-0 items-center justify-center bg-rosa-50/60 px-2 py-4 sm:px-6">
               <ExplodedProduct productName={productName} ingredients={ingredients} />
             </div>
           )}

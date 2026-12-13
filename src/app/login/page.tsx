@@ -22,9 +22,17 @@ export default function LoginPage() {
 
       <section className="flex items-center justify-center px-6 py-12">
         <div className="w-full max-w-sm">
-          <Link href="/" className="mb-8 inline-flex items-center gap-3">
+          {/* Salida visible para quien llegó aquí desde el sitio y no es del personal. */}
+          <Link
+            href="/"
+            className="-ml-3 mb-6 inline-flex min-h-11 items-center gap-2 rounded-full px-3 text-sm font-semibold text-cafe-700 transition hover:bg-rosa-50 hover:text-rosa-700"
+          >
+            <span aria-hidden>←</span>
+            Volver al sitio
+          </Link>
+          <Link href="/" className="mb-8 flex w-fit items-center gap-3" tabIndex={-1}>
             <Logo size={64} priority />
-            <span className="sr-only">Volver al sitio</span>
+            <span className="sr-only">La Rosinelda, inicio</span>
           </Link>
           <h1 className="text-3xl font-semibold">Bienvenido</h1>
           <p className="mt-2 mb-8 text-cafe-500">Ingresa para abrir caja o administrar la heladería.</p>
