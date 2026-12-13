@@ -2,7 +2,8 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Badge } from "@/components/ui/Badge";
-import { Button } from "@/components/ui/Button";
+import Link from "next/link";
+import { Button, buttonClass } from "@/components/ui/Button";
 import { cn } from "@/components/ui/cn";
 import { ApiError, apiFetch } from "@/lib/api-client";
 import { formatTime } from "@/lib/format";
@@ -11,6 +12,7 @@ type KitchenStatus = "recibido" | "en_preparacion" | "despachado";
 
 type KitchenOrderJSON = {
   saleId: number;
+  turn: number;
   status: KitchenStatus;
   paidAt: string;
   customerName: string | null;
@@ -128,11 +130,16 @@ export function KitchenBoard() {
           <h1 className="text-3xl font-semibold">Cocina</h1>
           <p className="text-cafe-500">Cada venta pagada llega aquí. Se actualiza sola cada {POLL_MS / 1000} segundos.</p>
         </div>
-        {orders && (
-          <Badge tone={pending ? "warn" : "ok"} className="text-sm">
-            {pending ? `${pending} ${pending === 1 ? "pedido pendiente" : "pedidos pendientes"}` : "Todo despachado"}
-          </Badge>
-        )}
+        <div className="flex flex-wrap items-center gap-3">
+          {orders && (
+            <Badge tone={pending ? "warn" : "ok"} className="text-sm">
+              {pending ? `${pending} ${pending === 1 ? "pedido pendiente" : "pedidos pendientes"}` : "Todo despachado"}
+            </Badge>
+          )}
+          <Link href="/pos/turnos" target="_blank" className={buttonClass("secondary")}>
+            Pantalla de turnos
+          </Link>
+        </div>
       </header>
 
       {error && (
@@ -227,7 +234,7 @@ function OrderCard({
     >
       <div className="flex items-start justify-between gap-2">
         <div>
-          <p className="font-display text-2xl text-cafe-700">Pedido #{order.saleId}</p>
+          <p className="font-display text-2xl text-cafe-700">Turno {order.turn}</p>
           <p className="text-sm text-cafe-500">
             Pagado {formatTime(order.paidAt)} · {minutesSince(order.paidAt, now)}
             {order.customerName && <> · {order.customerName}</>}
