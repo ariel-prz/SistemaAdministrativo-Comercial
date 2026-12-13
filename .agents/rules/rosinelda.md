@@ -4,7 +4,7 @@ trigger: always_on
 
 # Reglas del proyecto Rosinelda
 
-Sistema administrativo y sitio promocional de La Rosinelda (heladería, Ibarra). Entrega para VibeThon 2026. Responde en español. Este repo es PÚBLICO.
+Sistema administrativo y sitio promocional de La Rosinelda (heladería, Ibarra). Entrega para VibeThon 2026. Responde en español. Este repo es PÚBLICO. Las prohibiciones críticas (base de producción, git, secretos) están en `AGENTS.md` y mandan sobre todo lo demás.
 
 ## Stack
 
@@ -37,9 +37,9 @@ Sistema administrativo y sitio promocional de La Rosinelda (heladería, Ibarra).
 
 ## Base de datos y migraciones
 
-- El deploy de Vercel NO migra. Una migración nueva se aplica a Turso (`npm run db:migrate`) ANTES de mergear el PR que la usa, con un respaldo previo.
+- El deploy de Vercel NO migra. Una migración nueva la aplica el dueño a Turso, con respaldo previo, ANTES de mergear el PR que la usa. El agente nunca migra producción.
 - Las tablas auditadas tienen triggers. Si agregas columnas a una, crea una migración nueva que regenere sus triggers con `npx tsx scripts/gen-audit-triggers.ts --recreate <tablas>`. Nunca corras el script sin `--recreate` sobre una BD ya migrada: reescribe `0002`.
-- Prueba local: `TURSO_DATABASE_URL=file:/tmp/x.db npm run db:migrate && npm run db:seed`, luego `npm run dev`.
+- Prueba local (nunca contra `.env.local`, que es producción): `TURSO_DATABASE_URL=file:/tmp/rosinelda-test.db` delante de `npm run db:migrate`, `npm run db:seed` y `npm run dev`.
 
 ## Git y PRs
 
