@@ -21,6 +21,10 @@ Extra: **Caja** (`/pos/caja`, cajero y admin): apertura con fondo de $100 editab
 
 Extra: **Cocina** (`/pos/cocina`, cajero y admin): cada venta pagada del día aparece como pedido **Recibido**; desde ahí pasa a **En preparación** y luego a **Despachado**, solo hacia adelante. La pantalla se actualiza sola cada 5 segundos y resalta los pedidos nuevos. Si dos pantallas mueven el mismo pedido, la segunda recibe un aviso y se recarga. Una venta anulada sale de la cocina.
 
+Extra: **Turnos con QR**. Cada venta recibe un turno del día ("Turno 23") que sale en el comprobante del POS y en la factura junto a un código QR. El QR abre `/pedido/<código>`, una página pública sin login que muestra Recibido, En preparación o ¡Listo! y se actualiza sola cada 5 segundos mientras cocina avanza el pedido. El código es el id de la venta cifrado con AES-256-GCM (clave derivada de `AUTH_SECRET`): no revela cuántas ventas hay, no se puede adivinar el de otro cliente y uno alterado responde 404. La página no muestra montos ni datos del cliente. `/pos/turnos` es la pantalla para el televisor del local: "Preparando" y "¡Listos para retirar!". No requiere migración: el turno se calcula contando las ventas del día (anuladas incluidas, para no renumerar).
+
+Extra: **Helado del día** (Panel, admin). Tarjeta con el sabor más vendido y el menos vendido de los últimos 7 días, medido en gramos de cada insumo "Helado de …" gastados en ventas pagadas (≈ bolas de 90 g), con el ranking completo y una sugerencia de promoción para el menos vendido.
+
 Extra: **Contabilidad** (`/admin/contabilidad`, solo admin): saldo actual en efectivo (incluye el fondo de caja) y en el banco. Las ventas entran solas al cerrar cada caja (efectivo a Efectivo; tarjeta y transferencia a Banco) junto con el sobrante o faltante. A mano se registran pagos a proveedores, impuestos, ingresos adicionales, saldos iniciales y depósitos entre efectivo y banco; un pago marcado "del cajón" baja lo que debería haber en la caja abierta. El libro no se edita: un error se corrige con un movimiento inverso.
 
 Extra: **Programa de puntos** (`/admin/puntos`, solo admin): sin registro ni app para el cliente. Cada factura pagada con cédula o RUC suma lo gastado a ese cliente (Consumidor final y facturas anuladas no cuentan). Cada vez que lo acumulado llega a la meta (USD 20 por defecto, editable en la misma pantalla) gana un helado gratis; el admin registra la entrega con **Canjear**. En el POS, al escribir la cédula del cliente, el cajero ve cuánto le falta o si ya tiene un helado disponible, y el nombre se completa solo si ya compró antes. Nada se guarda como saldo: se calcula desde las facturas, así una anulación descuenta sola.
@@ -419,6 +423,10 @@ classDiagram
   }
   class KitchenService {
     +today(), advance(cmd)
+    +ticket(saleId), track(code)
+  }
+  class TrackingCodec {
+    +encode(saleId), decode(code)
   }
   class LoyaltyAccount {
     +earned, available
@@ -464,6 +472,7 @@ classDiagram
   LedgerService ..> LedgerEntry
   KitchenService --> UnitOfWork
   KitchenService ..> KitchenOrder
+  KitchenService --> TrackingCodec
   LoyaltyService --> UnitOfWork
   LoyaltyService ..> LoyaltyAccount
 ```

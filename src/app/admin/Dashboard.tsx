@@ -21,7 +21,10 @@ export type DashboardData = {
   topProducts: { productId: number; name: string; qty: number; totalCents: number }[];
   lowStockCount: number;
   lowStock: { id: number; name: string; stockQty: number; minQty: number; unit: SupplyUnit }[];
+  flavorOfTheDay: { best: FlavorStat | null; worst: FlavorStat | null; ranking: FlavorStat[] };
 };
+
+type FlavorStat = { name: string; grams: number; scoops: number };
 
 /** Colores por método de pago: validados para daltonismo y contraste ≥ 3:1 sobre blanco. */
 const METHOD_COLOR: Record<Method, string> = { efectivo: "#C7135F", tarjeta: "#2B5597", transferencia: "#B86E00" };
@@ -88,6 +91,8 @@ export function Dashboard({ userName, data, generatedAt }: { userName: string; d
           </p>
         </Link>
       </section>
+
+      <FlavorOfTheDay data={data.flavorOfTheDay} />
 
       <div className="mt-6 grid gap-6 lg:grid-cols-[1.6fr_1fr]">
         <Card title="Ventas de los últimos 7 días" subtitle={`${formatUSD(weekTotal)} en ${plural(weekCount, "venta", "ventas")}`}>
@@ -185,6 +190,72 @@ export function Dashboard({ userName, data, generatedAt }: { userName: string; d
         <Link href="/admin/promociones" className={buttonClass("secondary")}>Promociones</Link>
       </nav>
     </div>
+  );
+}
+
+const scoopsLabel = (f: FlavorStat) => (f.grams === 0 ? "sin ventas" : `≈ ${plural(f.scoops, "bola", "bolas")}`);
+
+/**
+ * "Helado del día": estadística interna. El más vendido de la semana se luce y el
+ * menos vendido se sugiere para una promoción. Bolas aproximadas a 90 g.
+ */
+function FlavorOfTheDay({ data }: { data: DashboardData["flavorOfTheDay"] }) {
+  const { best, worst, ranking } = data;
+  return (
+    <section aria-labelledby="helado-del-dia" className="mt-6 overflow-hidden rounded-[var(--radius-card)] bg-white shadow-suave">
+      <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-cafe-50 px-5 pt-5 pb-3 sm:px-6">
+        <h2 id="helado-del-dia" className="text-lg font-semibold">
+          Helado del día
+        </h2>
+        <p className="text-sm text-cafe-500">Sabores por gramos usados en ventas pagadas, últimos 7 días</p>
+      </div>
+      {ranking.length === 0 ? (
+        <div className="p-5 sm:p-6">
+          <Empty>No hay insumos de sabor (nombres que empiezan con &quot;Helado de&quot;) en el inventario.</Empty>
+        </div>
+      ) : (
+        <div className="grid gap-px bg-cafe-50 md:grid-cols-2">
+          <div className="bg-white p-5 sm:p-6">
+            <p className="text-xs font-semibold tracking-wide text-cafe-500 uppercase">El favorito</p>
+            {best ? (
+              <>
+                <p className="mt-1 font-display text-3xl text-cafe-700 capitalize">{best.name}</p>
+                <p className="text-sm text-cafe-500">{scoopsLabel(best)} esta semana. Mantén stock suficiente.</p>
+              </>
+            ) : (
+              <p className="mt-1 text-sm text-cafe-500">Aún no hay ventas de helado esta semana.</p>
+            )}
+            <ul className="mt-4 space-y-1.5 text-sm" aria-label="Ranking de sabores">
+              {ranking.map((f, i) => (
+                <li key={f.name} className="flex items-center gap-3">
+                  <span className="w-5 text-right tabular-nums text-cafe-500">{i + 1}</span>
+                  <span className="flex-1 capitalize">{f.name}</span>
+                  <span className="tabular-nums text-cafe-500">{scoopsLabel(f)}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+          <div className="bg-amarillo-100/60 p-5 sm:p-6">
+            <p className="text-xs font-semibold tracking-wide text-cafe-500 uppercase">Para impulsar</p>
+            {worst ? (
+              <>
+                <p className="mt-1 font-display text-3xl text-cafe-700 capitalize">{worst.name}</p>
+                <p className="text-sm text-cafe-500">{scoopsLabel(worst)} esta semana, el que menos sale.</p>
+                <p className="mt-4 rounded-xl bg-white px-4 py-3 text-sm text-cafe-900">
+                  💡 Sugerencia: hazlo el <b>helado del día</b> con una promoción, por ejemplo 2×1 en conos de {worst.name} por la tarde, o
+                  súmalo gratis como segunda bola en las copas.
+                </p>
+                <Link href="/admin/promociones" className={buttonClass("primary", "md", "mt-4")}>
+                  Crear promoción
+                </Link>
+              </>
+            ) : (
+              <p className="mt-1 text-sm text-cafe-500">Con un solo sabor no hay comparación todavía.</p>
+            )}
+          </div>
+        </div>
+      )}
+    </section>
   );
 }
 

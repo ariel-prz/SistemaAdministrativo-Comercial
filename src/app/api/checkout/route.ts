@@ -14,6 +14,9 @@ export const POST = api(async (req) => {
   const user = await requireRole("admin", "cajero");
   const input = checkoutSchema.parse(await readJson(req));
   assertCanDiscount(user.role, input.discountCents);
-  const receipt = await getContainer().sales.checkout({ ...input, userId: user.id });
-  return NextResponse.json(receiptDTO(receipt), { status: 201 });
+  const app = getContainer();
+  const receipt = await app.sales.checkout({ ...input, userId: user.id });
+  // Turno y código del QR de seguimiento: lectura aparte, la venta ya quedó registrada.
+  const ticket = await app.kitchen.ticket(receipt.saleId);
+  return NextResponse.json({ ...receiptDTO(receipt), ticket }, { status: 201 });
 });

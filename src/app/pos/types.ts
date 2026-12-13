@@ -28,6 +28,8 @@ export type PaymentInput =
 
 export type CheckoutResult = {
   saleId: number;
+  /** Turno del día y código del QR de seguimiento. */
+  ticket?: { turn: number; code: string };
   invoice: { id: number; number: number; displayNumber: string; status: string };
   lines: QuoteLine[];
   totals: Totals;
