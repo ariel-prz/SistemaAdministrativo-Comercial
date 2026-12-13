@@ -14,6 +14,8 @@ export type MenuPreset = {
   priceCents: number;
   featured: boolean;
   ingredients: string[];
+  /** true si los ingredientes salen de RECETAS_TENTATIVAS y no de la receta real del inventario. */
+  tentative?: boolean;
 };
 
 export type ParsedPreset = {
@@ -151,7 +153,55 @@ export function buildToppingCatalog(
   return result;
 }
 
-const VESSEL_INGREDIENT = /\b(cono|barquillo|copa)\b/i;
+/** En una copa el barquillo es un topping (galleta en barra); el recipiente es el cono o la copa. */
+const VESSEL_INGREDIENT = /\b(cono|copa)\b/i;
+
+/**
+ * Copas del menú que se arman por capas (helado + toppings) y por eso se pueden personalizar.
+ * Postres como helados de palo, waffles o crepes NO van aquí aunque su categoría sea "copa".
+ *
+ * TENTATIVO: estas recetas se dedujeron de la descripción pública de cada copa en /menu
+ * (sabores y cantidades no confirmados por el local). Solo se usan si el producto no tiene
+ * receta en el inventario. Para corregirlas: edita esta lista o carga la receta real en
+ * Admin > Inventario, que tiene prioridad.
+ */
+export const RECETAS_TENTATIVAS: Record<string, string[]> = {
+  "banana split": ["Banano", "Helado de mora", "Helado de guanábana", "Helado de taxo", "Crema chantilly", "Queso rallado", "Fresas"],
+  "copa amor": ["Helado de mora", "Fresas", "Fruta picada", "Salsa de chocolate", "Barquillos"],
+  "copa frisky": ["Helado de guanábana", "Fruta picada", "Crema chantilly", "Queso rallado", "Fresas"],
+  "copa mix": ["Helado de mora", "Helado de naranjilla", "Helado de coco", "Crema chantilly", "Queso rallado", "Barquillo"],
+  "copa payaso": ["Helado de coco", "Crema chantilly", "Grageas"],
+  "copa rosinelda": ["Helado de mora", "Helado de guanábana", "Helado de naranjilla", "Crema chantilly", "Salsa de chocolate", "Fruta picada"],
+  "copa tropical": ["Helado de naranjilla", "Fruta picada", "Crema chantilly", "Salsa de chocolate", "Barquillos"],
+  "copa de frutas": ["Fruta picada", "Crema chantilly", "Granola"],
+};
+
+/**
+ * Deja solo lo que se arma por capas: todos los conos y las copas de RECETAS_TENTATIVAS.
+ * Usa la receta real si existe; si no, la tentativa (y lo marca).
+ */
+export function selectLayeredPresets(
+  items: { id: number; name: string; description: string; kind?: string | null; priceCents: number; featured: boolean; ingredients: string[] }[],
+): MenuPreset[] {
+  const result: MenuPreset[] = [];
+  for (const x of items) {
+    if (x.kind !== "cono" && x.kind !== "copa") continue;
+    const fallback = RECETAS_TENTATIVAS[norm(x.name)];
+    if (x.kind === "copa" && !fallback) continue;
+    const useFallback = x.ingredients.length === 0 && Boolean(fallback);
+    result.push({
+      id: x.id,
+      name: x.name,
+      description: x.description,
+      kind: x.kind,
+      priceCents: x.priceCents,
+      featured: x.featured,
+      ingredients: useFallback ? fallback! : x.ingredients,
+      tentative: useFallback,
+    });
+  }
+  return result.sort((a, b) => Number(b.featured) - Number(a.featured) || (a.kind === b.kind ? 0 : a.kind === "copa" ? -1 : 1));
+}
 
 /** Convierte la receta pública de un cono o copa del menú en capas editables. */
 export function parsePresetLayers(preset: MenuPreset, flavors: Option[], toppings: Option[]): ParsedPreset {

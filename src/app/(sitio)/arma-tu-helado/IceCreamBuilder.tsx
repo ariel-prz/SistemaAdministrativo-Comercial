@@ -199,7 +199,9 @@ function MenuPresetSelector({
 
                   {preset.ingredients.length > 0 && (
                     <div className="mt-4">
-                      <p className="text-xs font-semibold tracking-wide text-cafe-500 uppercase">Ingredientes base</p>
+                      <p className="text-xs font-semibold tracking-wide text-cafe-500 uppercase">
+                        {preset.tentative ? "Ingredientes referenciales" : "Ingredientes base"}
+                      </p>
                       <ul className="mt-2 flex flex-wrap gap-1.5" aria-label={`Ingredientes de ${preset.name}`}>
                         {preset.ingredients.map((ing, i) => (
                           <li

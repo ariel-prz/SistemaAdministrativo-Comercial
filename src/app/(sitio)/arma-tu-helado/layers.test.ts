@@ -10,6 +10,7 @@ import {
   sortToppings,
   toppingStyle,
   type MenuPreset,
+  selectLayeredPresets,
 } from "./layers";
 
 const o = (id: number, name: string, priceCents = 50, color = "#000000") => ({ id, name, priceCents, color });
@@ -110,5 +111,25 @@ describe("Arma tu helado", () => {
     expect(presetTotal(parsed, parsed.scoops, parsed.toppings.slice(0, 2))).toBe(400);
     // Quitar una bola (-$1,50) baja a $3,00
     expect(presetTotal(parsed, parsed.scoops.slice(0, 2), parsed.toppings)).toBe(300);
+  });
+
+  it("solo deja personalizar conos y copas armadas por capas, con receta tentativa si falta", () => {
+    const base = { description: "", priceCents: 100, featured: false };
+    const presets = selectLayeredPresets([
+      { ...base, id: 1, name: "Helados de palo", kind: "copa", ingredients: [] },
+      { ...base, id: 2, name: "Waffles", kind: "copa", ingredients: [] },
+      { ...base, id: 3, name: "Copa Amor", kind: "copa", ingredients: [] },
+      { ...base, id: 4, name: "Copa Rosinelda", kind: "copa", ingredients: ["Helado de mora"] },
+      { ...base, id: 5, name: "Cono simple de mora", kind: "cono", ingredients: ["Helado de mora"] },
+      { ...base, id: 6, name: "Batido de mora", kind: "bebida", ingredients: ["Helado de mora"] },
+    ]);
+    expect(presets.map((p) => p.name)).toEqual(["Copa Amor", "Copa Rosinelda", "Cono simple de mora"]);
+    expect(presets[0].tentative).toBe(true);
+    expect(presets[0].ingredients).toContain("Barquillos");
+    expect(presets[1]).toMatchObject({ tentative: false, ingredients: ["Helado de mora"] });
+
+    // El barquillo de una copa es topping, no recipiente.
+    const parsed = parsePresetLayers(presets[0], FLAVORS, []);
+    expect(parsed.toppings.map((t) => t.name)).toContain("Barquillos");
   });
 });
