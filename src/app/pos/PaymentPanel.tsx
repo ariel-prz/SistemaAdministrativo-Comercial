@@ -1,9 +1,10 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { cn } from "@/components/ui/cn";
 import { Field } from "@/components/ui/Field";
+import { apiFetch } from "@/lib/api-client";
 import { formatUSD, MoneyError, parseToCents } from "@/server/money";
 import type { PaymentInput } from "./types";
 
@@ -14,6 +15,27 @@ const METHODS = [
 ] as const;
 
 type Customer = { idNumber: string; name: string; email?: string } | null;
+type Loyalty = { name: string; available: number; remainingCents: number; spentCents: number } | null;
+
+/** Programa de puntos: al escribir una cédula/RUC válida, trae su avance y su nombre si ya compró antes. */
+function useLoyalty(idNumber: string) {
+  const [state, setState] = useState<{ idNumber: string; account: Loyalty } | null>(null);
+  const valid = /^(\d{10}|\d{13})$/.test(idNumber) && idNumber !== "9999999999";
+  useEffect(() => {
+    if (!valid) return;
+    let cancelled = false;
+    const t = setTimeout(() => {
+      apiFetch<{ account: Loyalty }>(`/api/loyalty/lookup?idNumber=${idNumber}`)
+        .then((r) => !cancelled && setState({ idNumber, account: r.account }))
+        .catch(() => {}); // el aviso es opcional: nunca bloquea el cobro
+    }, 300);
+    return () => {
+      cancelled = true;
+      clearTimeout(t);
+    };
+  }, [idNumber, valid]);
+  return valid && state?.idNumber === idNumber ? state : null;
+}
 
 /** Billetes sugeridos por encima del total, para cobrar con un toque. */
 function quickAmounts(total: number): number[] {
@@ -48,6 +70,14 @@ export function PaymentPanel({
   const [idNumber, setIdNumber] = useState("");
   const [name, setName] = useState("");
   const [local, setLocal] = useState<string | null>(null);
+  const loyalty = useLoyalty(withCustomer ? idNumber : "");
+  // Cliente conocido: completa el nombre si el cajero aún no escribió uno.
+  const filledFor = useRef<string | null>(null);
+  useEffect(() => {
+    if (!loyalty?.account || filledFor.current === loyalty.idNumber) return;
+    filledFor.current = loyalty.idNumber;
+    setName((n) => (n.trim() ? n : loyalty.account!.name));
+  }, [loyalty]);
 
   let tenderedCents: number | null = null;
   try {
@@ -161,6 +191,7 @@ export function PaymentPanel({
         <div className="space-y-3 px-4 pb-4">
           <Field label="Cédula o RUC" value={idNumber} onChange={(e) => setIdNumber(e.target.value.replace(/\D/g, "").slice(0, 13))} inputMode="numeric" />
           <Field label="Nombre" value={name} onChange={(e) => setName(e.target.value)} maxLength={120} />
+          {loyalty && <LoyaltyHint account={loyalty.account} totalCents={totalCents} />}
         </div>
       </details>
 
@@ -177,5 +208,34 @@ export function PaymentPanel({
         </Button>
       </div>
     </form>
+  );
+}
+
+/** Aviso del programa de puntos para el cajero. */
+function LoyaltyHint({ account, totalCents }: { account: Loyalty; totalCents: number }) {
+  let text: string;
+  let strong = false;
+  if (!account) {
+    text = "Cliente nuevo: con esta factura empieza a sumar para su helado gratis.";
+  } else if (account.available > 0) {
+    strong = true;
+    text = `¡Tiene ${account.available === 1 ? "un helado gratis disponible" : `${account.available} helados gratis disponibles`}! El administrador lo registra en Puntos.`;
+  } else if (totalCents >= account.remainingCents) {
+    strong = true;
+    text = "¡Con esta compra gana un helado gratis!";
+  } else {
+    text = `Le faltan ${formatUSD(account.remainingCents)} para su helado gratis (después de esta compra, ${formatUSD(account.remainingCents - totalCents)}).`;
+  }
+  return (
+    <p
+      aria-live="polite"
+      className={cn(
+        "flex items-start gap-2 rounded-xl px-4 py-3 text-sm",
+        strong ? "bg-amarillo-100 font-semibold text-cafe-900 ring-1 ring-amarillo-400" : "bg-crema text-cafe-700",
+      )}
+    >
+      <span aria-hidden>🍦</span>
+      <span>{text}</span>
+    </p>
   );
 }
