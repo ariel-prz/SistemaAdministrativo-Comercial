@@ -1,29 +1,59 @@
 import type { Metadata } from "next";
 import { getContainer } from "@/server/container";
-import { IceCreamBuilder, type Option } from "./IceCreamBuilder";
+import { IceCreamBuilder, type MenuPreset, type Option } from "./IceCreamBuilder";
+import { buildToppingCatalog } from "./layers";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = {
   title: "Arma tu helado",
-  description: "Elige cono o vaso, hasta tres sabores de fruta natural y tus toppings, y mira cómo se arma tu helado capa por capa.",
+  description:
+    "Crea tu helado desde cero o personaliza por capas uno de nuestros clásicos del menú, y mira el timelapse antes de pedirlo en el local.",
 };
 
 export default async function Page() {
   const { catalog } = getContainer();
-  const [flavors, toppings] = await Promise.all([catalog.listActive("sabor"), catalog.listActive("topping")]);
-  const toOption = (p: (typeof flavors)[number], fallback: string): Option => ({
-    id: p.id,
-    name: p.name,
-    priceCents: p.price.cents,
-    color: p.layerColor ?? fallback,
-  });
+  const items = await catalog.listWithIngredients(["sabor", "topping", "cono", "copa"]);
+
+  const flavors: Option[] = items
+    .filter((x) => x.product.categoryKind === "sabor")
+    .map((x) => ({
+      id: x.product.id,
+      name: x.product.name,
+      priceCents: x.product.price.cents,
+      color: x.product.layerColor ?? "#E81F76",
+    }));
+
+  const toppings = buildToppingCatalog(
+    items
+      .filter((x) => x.product.categoryKind === "topping")
+      .map((x) => ({
+        id: x.product.id,
+        name: x.product.name,
+        priceCents: x.product.price.cents,
+        color: x.product.layerColor,
+        ingredientName: x.ingredients[0],
+      })),
+  );
+
+  const presets: MenuPreset[] = items
+    .filter((x): x is typeof x & { product: { categoryKind: "cono" | "copa" } } =>
+      x.product.categoryKind === "cono" || x.product.categoryKind === "copa",
+    )
+    .map((x) => ({
+      id: x.product.id,
+      name: x.product.name,
+      description: x.product.description,
+      kind: x.product.categoryKind,
+      priceCents: x.product.price.cents,
+      featured: x.product.featured,
+      ingredients: x.ingredients,
+    }))
+    .sort((a, b) => Number(b.featured) - Number(a.featured) || (a.kind === "copa" ? -1 : 1));
+
   return (
     <div className="mx-auto max-w-6xl px-4 pt-10 sm:px-6">
       <h1 className="text-4xl font-semibold">Arma tu helado</h1>
-      <p className="mt-2 max-w-xl text-cafe-500">
-        Elige el cono o el vaso, hasta tres sabores y tus toppings. Cuando esté listo, mira el timelapse y pídelo así en el local.
-      </p>
-      <IceCreamBuilder flavors={flavors.map((f) => toOption(f, "#E81F76"))} toppings={toppings.map((t) => toOption(t, "#F5CE3E"))} />
+      <IceCreamBuilder flavors={flavors} toppings={toppings} presets={presets} />
     </div>
   );
 }
