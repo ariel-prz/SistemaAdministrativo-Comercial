@@ -6,11 +6,13 @@ import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { Modal } from "@/components/ui/Modal";
 import { Textarea } from "@/components/ui/Textarea";
+import { TurnTicket } from "@/components/turno/TurnTicket";
 import { ApiError, apiFetch } from "@/lib/api-client";
 import { formatDateTime, PAYMENT_LABEL } from "@/lib/format";
 import { formatIvaPercent, formatUSD } from "@/server/money";
 
 type Detail = {
+  ticket: { turn: number; code: string };
   invoice: {
     id: number;
     displayNumber: string;
@@ -71,7 +73,7 @@ export function InvoiceDetail({ id, canVoid }: { id: number; canVoid: boolean })
   if (error) return <p className="rounded-xl bg-rosa-50 px-4 py-3 text-rosa-700">{error}</p>;
   if (!data) return <div className="mx-auto h-[36rem] max-w-2xl animate-pulse rounded-[var(--radius-card)] bg-white" />;
 
-  const { invoice: inv, items, customer, payment, business } = data;
+  const { invoice: inv, items, customer, payment, business, ticket } = data;
   const voided = inv.status === "anulada";
 
   return (
@@ -157,6 +159,12 @@ export function InvoiceDetail({ id, canVoid }: { id: number; canVoid: boolean })
             <dd className="tabular-nums">{formatUSD(inv.totalCents)}</dd>
           </div>
         </dl>
+
+        {!voided && (
+          <div className="mt-6 sm:ml-auto sm:max-w-sm">
+            <TurnTicket ticket={ticket} compact />
+          </div>
+        )}
 
         <footer className="mt-6 border-t border-dashed border-cafe-100 pt-4 text-sm text-cafe-500">
           <p>
